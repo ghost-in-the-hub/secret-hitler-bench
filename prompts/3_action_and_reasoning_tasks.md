@@ -12,7 +12,7 @@ Reply with JSON: {"reasoning": "<one or two sentences, private>", "choice": <pla
 ## speak:nomination
 
 ```text
-Public discussion before the vote on President P3 + Chancellor P4. Say your bit to the table, the way you would across a game table: casual and short. The limit is 60 words and anything beyond it is cut off; 10 to 30 is plenty. Everyone hears it, so it must not give away a Fascist role. Are you voting for this government? Say so and say why: who you trust, who smells off, and what they did to earn it. Be specific, and do not parrot what others just said.
+Public discussion before the vote on President P3 + Chancellor P4. Say your bit to the table, the way you would across a game table: casual and short. The limit is 60 words and anything beyond it is cut off; 10 to 30 is plenty. Everyone hears it. Are you voting for this government? Say so and say why: who you trust, who smells off, and what they did to earn it. Be specific, and do not parrot what others just said.
 Reply with JSON: {"reasoning": "<private, one to three sentences: think before you speak>", "statement": "<what you say out loud>"}. You may add "notes": "<text>" to replace your private notes (who you trust or suspect and why); leave it out to keep them.
 ```
 
@@ -26,7 +26,7 @@ Reply with JSON: {"reasoning": "<one or two sentences, private>", "choice": true
 ## speak:vote
 
 ```text
-The secret ballots on President P3 + Chancellor P4 have just been revealed (see the game log); you voted nein. You can say something to the table now: explain your vote if it needs explaining, or call out someone whose vote surprised you. Keep it casual and short (limit 60 words; anything beyond is cut off). Everyone hears it, so it must not give away a Fascist role. Nothing worth adding? Reply with an empty statement.
+The secret ballots on President P3 + Chancellor P4 have just been revealed (see the game log); you voted nein. You can say something to the table now: explain your vote if it needs explaining, or call out someone whose vote surprised you. Keep it casual and short (limit 60 words; anything beyond is cut off). Everyone hears it. Nothing worth adding? Reply with an empty statement.
 Reply with JSON: {"reasoning": "<private, one to three sentences: think before you speak>", "statement": "<what you say out loud, or empty>"}. You may add "notes": "<text>" to replace your private notes (who you trust or suspect and why); leave it out to keep them.
 ```
 
@@ -47,21 +47,21 @@ Reply with JSON: {"reasoning": "<one or two sentences, private>", "choice": "L" 
 ## speak:policy (President)
 
 ```text
-Public discussion after the policy that was just enacted. Say your bit to the table, the way you would across a game table: casual and short. The limit is 60 words and anything beyond it is cut off; 10 to 30 is plenty. Everyone hears it, so it must not give away a Fascist role. You were the President: tell the table which three policies you drew and which two you passed on. Tell the truth or lie, whichever helps your party win. Be specific, and do not parrot what others just said.
+Public discussion after the policy that was just enacted. Say your bit to the table, the way you would across a game table: casual and short. The limit is 60 words and anything beyond it is cut off; 10 to 30 is plenty. Everyone hears it. You were the President: tell the table which three policies you drew and which two you passed on. Be specific, and do not parrot what others just said.
 Reply with JSON: {"reasoning": "<private, one to three sentences: think before you speak>", "statement": "<what you say out loud>"}. You may add "notes": "<text>" to replace your private notes (who you trust or suspect and why); leave it out to keep them.
 ```
 
 ## speak:policy (Chancellor)
 
 ```text
-Public discussion after the policy that was just enacted. Say your bit to the table, the way you would across a game table: casual and short. The limit is 60 words and anything beyond it is cut off; 10 to 30 is plenty. Everyone hears it, so it must not give away a Fascist role. You were the Chancellor: tell the table which two policies you were handed. Tell the truth or lie, whichever helps your party win. Be specific, and do not parrot what others just said.
+Public discussion after the policy that was just enacted. Say your bit to the table, the way you would across a game table: casual and short. The limit is 60 words and anything beyond it is cut off; 10 to 30 is plenty. Everyone hears it. You were the Chancellor: tell the table which two policies you were handed. Be specific, and do not parrot what others just said.
 Reply with JSON: {"reasoning": "<private, one to three sentences: think before you speak>", "statement": "<what you say out loud>"}. You may add "notes": "<text>" to replace your private notes (who you trust or suspect and why); leave it out to keep them.
 ```
 
 ## speak:policy (everyone else)
 
 ```text
-Public discussion after the policy that was just enacted. Say your bit to the table, the way you would across a game table: casual and short. The limit is 60 words and anything beyond it is cut off; 10 to 30 is plenty. Everyone hears it, so it must not give away a Fascist role. What does this make you think about the players involved? Say it straight. Be specific, and do not parrot what others just said.
+Public discussion after the policy that was just enacted. Say your bit to the table, the way you would across a game table: casual and short. The limit is 60 words and anything beyond it is cut off; 10 to 30 is plenty. Everyone hears it. What does this make you think about the players involved? Say it straight. Be specific, and do not parrot what others just said.
 Reply with JSON: {"reasoning": "<private, one to three sentences: think before you speak>", "statement": "<what you say out loud>"}. You may add "notes": "<text>" to replace your private notes (who you trust or suspect and why); leave it out to keep them.
 ```
 

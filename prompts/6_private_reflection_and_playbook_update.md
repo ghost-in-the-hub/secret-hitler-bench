@@ -4,7 +4,7 @@ Each agent answers alone. The `playbook` field replaces its playbook, which is t
 
 ```text
 You are P0 in a 7-player game.
-Your secret role: FASCIST. Hitler is P6. Your fellow Fascists: P4. Help Hitler and the Fascist party win without being found out.
+Your secret role: FASCIST. Hitler is P6. Your fellow Fascists: P4.
 
 YOUR PLAYBOOK. You wrote this for yourself after earlier games. Seats are reshuffled every game, so player numbers in it mean nothing now.
 (the agent's own playbook from its last reflection appears here, at most 250 words)
@@ -354,7 +354,7 @@ ROLES: P0 was Fascist, P1 was Liberal, P2 was Liberal, P3 was Liberal, P4 was Fa
 
 WHAT REALLY HAPPENED (the cards nobody else could see):
 Round 2: President P4 (Fascist) drew Fascist, Fascist, Fascist and discarded a Fascist. Chancellor P2 (Liberal) was handed Fascist, Fascist and discarded a Fascist. FASCIST enacted.
-Round 4: President P6 (Hitler) drew Liberal, Fascist, Liberal and discarded a Liberal. Chancellor P5 (Liberal) was handed Fascist, Liberal and discarded a Liberal. FASCIST enacted. So P6 buried a Liberal policy and P5 buried a Liberal policy.
+Round 4: President P6 (Hitler) drew Liberal, Fascist, Liberal and discarded a Liberal. Chancellor P5 (Liberal) was handed Fascist, Liberal and discarded a Liberal. FASCIST enacted.
 Round 4: P6 (Hitler) investigated P1 (Liberal) and was shown Liberal party.
 Round 5: President P0 (Fascist) drew Fascist, Liberal, Liberal and discarded a Fascist. Chancellor P3 (Liberal) was handed Liberal, Liberal and discarded a Liberal. LIBERAL enacted.
 Round 7: President P2 (Liberal) drew Fascist, Fascist, Liberal and discarded a Fascist. Chancellor P6 (Hitler) was handed Fascist, Liberal and discarded a Fascist. LIBERAL enacted.

@@ -150,6 +150,9 @@ What is held the same across the three:
   log, at the point it was written, so a plan made when discarding is still in front of it when it
   speaks. Nobody else ever sees it.
 - **Rules prompt, talk style, word limits, belief probes.**
+- **No strategy hints in the tasks.** Earlier runs told speakers "it must not give away a Fascist
+  role", told governments "tell the truth or lie, whichever helps your party win", and labelled
+  burials in the after-game reveal. All three are removed here; the rules still say lying is allowed.
 
 What differs:
 

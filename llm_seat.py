@@ -91,7 +91,7 @@ def rules(n: int, guide: str = "full") -> str:
         "yet; the President and Chancellor say what they held only after the policy is enacted. You may say "
         "anything, including lies. Play to win for your own party.",
         "HOW TO TALK. This is a game night with friends, not a committee. Talk the way people do across a table: "
-        "casual, first person, contractions, short sentences. Be blunt, tease, bluff, call people out by number "
+        "casual, first person, contractions, short sentences. Be blunt, tease, call people out by number "
         "(\"P3, that story doesn't add up\"). Say \"I\" and \"me\" for yourself, never your own player number. No "
         "speeches, no lists, no \"I'd like to note that\". One or two sentences is usually plenty.",
         "",
@@ -173,14 +173,13 @@ def render_identity(view: Dict[str, Any]) -> str:
         lines.append("Your secret role: LIBERAL. You do not know anyone else's role.")
     elif role == E.FASCIST:
         mates = view["known_fascists"]
-        lines.append("Your secret role: FASCIST. Hitler is %s.%s Help Hitler and the Fascist party win without "
-                     "being found out." % (P(view["known_hitler"]),
+        lines.append("Your secret role: FASCIST. Hitler is %s.%s" % (P(view["known_hitler"]),
                                            " Your fellow Fascists: %s." % ", ".join(P(m) for m in mates) if mates else ""))
     else:
         mates = view["known_fascists"]
         lines.append("Your secret role: HITLER (Fascist party). " + (
             "Your Fascist teammates: %s." % ", ".join(P(m) for m in mates) if mates else
-            "You do not know who the Fascists are, but they know you.") + " Stay trusted so you can be elected Chancellor.")
+            "You do not know who the Fascists are, but they know you."))
     if view.get("playbook"):
         lines += ["", "YOUR PLAYBOOK. You wrote this for yourself after earlier games. Seats are reshuffled every "
                   "game, so player numbers in it mean nothing now.", view["playbook"]]
@@ -288,7 +287,7 @@ def decide_task(view: Dict[str, Any], request: Dict[str, Any]) -> str:
     return "%s\nReply with JSON: %s.%s" % (text, shape, NOTES_HINT)
 
 
-def speak_task(view: Dict[str, Any], phase: str, max_words: int, lie_hint: bool = True, think: bool = True) -> str:
+def speak_task(view: Dict[str, Any], phase: str, max_words: int, lie_hint: bool = False, think: bool = True) -> str:
     """think: ask for private reasoning, written before the statement in the same reply."""
     hint = " Tell the truth or lie, whichever helps your party win." if lie_hint else ""
     think = THINK if think else ""
@@ -304,7 +303,7 @@ def speak_task(view: Dict[str, Any], phase: str, max_words: int, lie_hint: bool 
         return ('The secret ballots on President %s + Chancellor %s have just been revealed (see the game log); you '
                 'voted %s. You can say something to the table now: explain your vote if it needs explaining, or '
                 'call out someone whose vote surprised you. Keep it casual and short (limit %d words; anything '
-                'beyond is cut off). Everyone hears it, so it must not give away a Fascist role.%s Nothing worth '
+                'beyond is cut off). Everyone hears it.%s Nothing worth '
                 'adding? Reply with an empty statement.\n'
                 'Reply with JSON: {%s"statement": "<what you say out loud, or empty>"}.%s' % (
                     P(v["president"]), P(v["chancellor"]),
@@ -324,8 +323,8 @@ def speak_task(view: Dict[str, Any], phase: str, max_words: int, lie_hint: bool 
         else:
             ask = "What does this make you think about the players involved? Say it straight."
     return ('%s Say your bit to the table, the way you would across a game table: casual and short. The limit is '
-            '%d words and anything beyond it is cut off; 10 to 30 is plenty. Everyone hears it, so it must not '
-            'give away a Fascist role. %s Be specific, and do not parrot what others just said.\n'
+            '%d words and anything beyond it is cut off; 10 to 30 is plenty. Everyone hears '
+            'it. %s Be specific, and do not parrot what others just said.\n'
             'Reply with JSON: {%s"statement": "<what you say out loud>"}.%s' % (text, max_words, ask, think, NOTES_HINT))
 
 
@@ -380,7 +379,7 @@ def normalise_choice(choice: Any, options: List[Any]) -> Any:
 class LLMSeat:
     def __init__(self, label: str, backend: Any, max_words: int = 60, trace: Any = None,
                  max_output_tokens: Optional[int] = None, guide: str = "full", playbook: str = "",
-                 lie_hint: bool = True, think: bool = True):
+                 lie_hint: bool = False, think: bool = True):
         self.lie_hint = lie_hint                         # remind governments that they may lie about their cards
         self.think = think                               # private reasoning before every public statement
         self.guide = guide

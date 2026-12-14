@@ -123,12 +123,7 @@ def reveal(record: Dict[str, Any]) -> str:
             line = "Round %d: President %s drew %s and discarded a %s. Chancellor %s was handed %s and discarded a %s. %s enacted." % (
                 gov["round"], who(gov["pres"]), _cards(gov["drew"]), _cards([gov["pres_discard"]]),
                 who(gov["chan"]), _cards(gov["got"]), _cards([gov["chan_discard"]]), _cards([e["policy"]]).upper())
-            buried = []
-            if gov["pres_discard"] == "L" and "F" in gov["drew"]:
-                buried.append("%s buried a Liberal policy" % P(gov["pres"]))
-            if gov["chan_discard"] == "L" and "F" in gov["got"]:
-                buried.append("%s buried a Liberal policy" % P(gov["chan"]))
-            lines.append(line + (" So %s." % " and ".join(buried) if buried else ""))
+            lines.append(line)          # the facts only: no comment on what a discard means
             gov = {}
         elif t == "policy_enacted" and e["source"] != "government":
             lines.append("Round %d: three failed votes, so a %s policy came off the top of the deck." % (

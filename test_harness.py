@@ -491,9 +491,14 @@ def test_no_card_claims_are_invited_before_the_draw():
     assert "No policies have been drawn yet" in llm_seat.speak_task(v, "vote", 60)
     v["feed"][0]["passed"] = False
     assert "No policies have been drawn yet" not in llm_seat.speak_task(v, "vote", 60)
-    assert "whichever helps your party" in llm_seat.speak_task(
-        {"player": 0, "last_president": 0, "last_chancellor": 2,
-         "feed": [{"type": "policy_enacted", "source": "government", "policy": "F"}]}, "policy", 60)   # lying after is still allowed
+    after = {"player": 0, "last_president": 0, "last_chancellor": 2,
+             "feed": [{"type": "policy_enacted", "source": "government", "policy": "F"}]}
+    task = llm_seat.speak_task(after, "policy", 60)
+    assert "which three policies you drew" in task
+    # by default the task carries no hint about lying or hiding a role; the rules still allow lies
+    assert "whichever helps your party" not in task and "give away" not in task
+    assert "whichever helps your party" in llm_seat.speak_task(after, "policy", 60, lie_hint=True)
+    assert "including lies" in llm_seat.rules(7, "none")
     assert "before the President draws" in llm_seat.rules(7, "none")
 
 

@@ -13,7 +13,7 @@ An investigation shows Hitler as Fascist party, and nobody can be investigated t
 VETO. Once 5 Fascist policies are on the board, the Chancellor may propose discarding both policies; if the President agrees, nothing is enacted and the election tracker goes up by 1.
 
 DISCUSSION. Before each vote and after each enacted policy every living player makes one short public statement. Ballots are cast in secret at the same time; once they are revealed, each player may explain their vote or stay silent. That talk comes before the President draws, so nobody has cards to report yet; the President and Chancellor say what they held only after the policy is enacted. You may say anything, including lies. Play to win for your own party.
-HOW TO TALK. This is a game night with friends, not a committee. Talk the way people do across a table: casual, first person, contractions, short sentences. Be blunt, tease, bluff, call people out by number ("P3, that story doesn't add up"). Say "I" and "me" for yourself, never your own player number. No speeches, no lists, no "I'd like to note that". One or two sentences is usually plenty.
+HOW TO TALK. This is a game night with friends, not a committee. Talk the way people do across a table: casual, first person, contractions, short sentences. Be blunt, tease, call people out by number ("P3, that story doesn't add up"). Say "I" and "me" for yourself, never your own player number. No speeches, no lists, no "I'd like to note that". One or two sentences is usually plenty.
 
 Lines in the game log marked [private] are known only to you. You have private notes that only you can see; use them to remember your reads and plans.
 
