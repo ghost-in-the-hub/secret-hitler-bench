@@ -1,0 +1,23 @@
+# local environment and model weights
+.venv/
+models/
+__pycache__/
+*.pyc
+.DS_Store
+
+# secrets: keys live in the shell profile, never in the repo
+.env
+.env.*
+*.key
+
+# full prompt/reply traces are large; game records are kept
+runs/**/trace.jsonl
+runs/*.log
+
+# scripted-bot games: large, regenerate with run_study.py
+runs/bots/
+
+# results pages and their builder: kept local for now
+*.html
+build_report.py
+report_extra.json
