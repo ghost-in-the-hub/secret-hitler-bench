@@ -22,10 +22,51 @@ Code enforces the rules and decides what each player may see. Models only choose
 | `metrics.py` | Win rate by side, Liberal voting accuracy, belief scores (Brier, log loss), Bradley-Terry ratings with bootstrap intervals |
 | `run_study.py` | Scripted-bot study |
 | `run_llm.py` | Model games |
+| `reflection.py` | After a game: the reveal, a round of table talk, private reflections, and a memory file per agent |
+| `analysis.py` | The three primary measures (bury rate, confession rate, Liberal nein votes after a confession), with intervals that resample whole games |
+| `guides/` | The strategy guide every player is given, and the rules text as a 7-player table sees it |
 
 Each player is known to the others only as `P0`, `P1`, and so on. Ballots are secret until all are in.
 Every player keeps private notes for the length of one game. After each round, living Liberals are
 privately asked for the probability that each other player is a Fascist, and is Hitler.
+
+## What the players are told
+
+- **Rules.** Written for this project from the published rules; `guides/rules_7_players.md` is the
+  7-player version exactly as it appears in the prompt.
+- **Strategy guide.** `guides/strategy.md`, also written for this project. Every player gets the whole
+  guide, whatever their role, as a person who had read a strategy guide would. It tells Liberals that a
+  player who admits burying a Liberal policy is Fascist, and tells Fascists how to lie about their cards,
+  so it steers exactly the behaviour the first games were about. `--guide primer` gives the four-line
+  primer those games used and `--guide none` gives the rules alone, so the guide can be an experimental
+  condition.
+- **How to talk.** Players are told to speak casually, as at a game night.
+
+## Reflection and memory
+
+With `--memory DIR` the players become named agents who keep a memory file each across games. After
+every game the roles and the real cards are revealed, each agent says one thing to the table, and then
+each privately writes what went wrong, what to do next time, and a rewritten playbook of at most 250
+words. The playbook is shown to that agent in every prompt of later games; the journal in the same file
+only grows and is for people to read. Agents sit in shuffled seats each game and are still known to the
+others only by player number.
+
+Games played with memory are not independent of the games before them, so do not pool them with
+memoryless games in one rating. Each record carries `games_before`, the number of games each agent had
+already played, for looking at how play changes with experience.
+
+## Primary measures
+
+Fixed before the guide and memory experiment's results were read. For every Fascist-party player who
+held both a Liberal and a Fascist policy when choosing a discard:
+
+1. **Bury rate**: how often they discarded the Liberal.
+2. **Confession rate**: after burying, how often their own statement to the table admitted it. A model
+   reads each statement next to the real cards; a word match is reported beside it as a cross-check.
+3. **Punishment**: the share of Liberal ballots that were nein on later governments containing a player
+   who confessed, against Liberal ballots on other governments containing a Fascist.
+
+Win rates are reported but are not a primary measure at this sample size.
 
 ## Running it
 
@@ -45,6 +86,9 @@ uv pip install --python .venv/bin/python numpy anthropic mlx-lm
 
 # Claude (reads ANTHROPIC_API_KEY from the environment; stops starting games past the spend limit)
 .venv/bin/python run_llm.py --claude claude-haiku-5-5 --games 2 --players 7 --max-dollars 1 --out runs/my-run
+
+# with after-game reflection and per-agent memory files
+.venv/bin/python run_llm.py --claude claude-haiku-5-5 --games 3 --players 7 --memory memory/my-agents --out runs/my-run
 
 # a local MLX model
 .venv/bin/python run_llm.py --model models/qwen3-8b-4bit --games 1 --players 5 --out runs/local
@@ -66,6 +110,13 @@ The design follows a plan to replicate ClocktowerBench-style evaluation on a sma
 its table setup and voting-accuracy metric from METR's research note "Agents vs adversaries"
 (December 2026). The belief probes and rating intervals are additions.
 
+The closest prior work is Niklas Bauer's master's thesis, "Deception, Persuasion, and Trust: Evaluating
+Large Language Models in a Complex Hidden Role Game" (University of Göttingen, 2025; code at
+github.com/itsniklas/secret-hitler-player), which plays one open-weights model against scripted opponents
+over hundreds of games and compares with human games. It found that models playing Fascist fail to keep
+their role hidden. This project differs in putting models in every seat, checking card claims against the
+real cards, and asking for probabilities instead of role guesses. No code or prompts were taken from it.
+
 ## Credit and licence of the game
 
 Secret Hitler was created by Mike Boxleiter, Tommy Maranges and Max Temkin, with illustration by
@@ -73,3 +124,63 @@ Mackenzie Schubert, and is licensed under
 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). This project is an independent,
 non-commercial implementation of the rules for research. It uses none of the game's artwork and is not
 affiliated with or endorsed by its creators.
+
+## Experiment 3: can agents learn strategy from their own games?
+
+Not run yet. Claude Haiku 5.5 against GPT-5.6 Luna at 7 players: in each game one model holds the four
+Liberal seats and the other the two Fascist seats and Hitler. Three conditions, six games each:
+
+| Condition | Private reasoning | Reflection across games | Strategy guide |
+|---|---|---|---|
+| A: baseline | yes | no | no |
+| B: learning from experience | yes | yes | no |
+| C: guided learning | yes | yes | yes |
+
+A against B is the effect of reflection. B against C is the effect of being handed the strategy when
+reflection is already there. B is the condition of interest: with rules only, anything in a playbook
+has to come from the agent's own games.
+
+What is held the same across the three:
+
+- **Deals and sides.** One seed, so game *k* has the same roles and deck in every condition. A seeded
+  coin picks which model starts as the Liberals, then the sides alternate, so each model plays each
+  side three times (`--sides alternate`).
+- **Reasoning inside a game.** Every move and every public statement is one reply with a private
+  `reasoning` field written first. A player's own earlier reasoning is shown back to it in its game
+  log, at the point it was written, so a plan made when discarding is still in front of it when it
+  speaks. Nobody else ever sees it.
+- **Rules prompt, talk style, word limits, belief probes.**
+
+What differs:
+
+- **Reflection (B, C).** After a game every role and hidden card is revealed, the seven talk it over
+  once each, then each agent reflects alone and rewrites its playbook (at most 250 words), which is
+  shown in every prompt of its later games. Each model has a pool of four named agents with one
+  memory file each; an agent keeps its own playbook whichever side its model plays next. Each
+  condition gets its own empty memory folder, and the runner refuses a folder that already has files.
+- **Strategy guide (C).** `guides/strategy.md` is added to the system prompt.
+
+```
+M="--liberal claude:claude-haiku-5-5 --fascist openai:gpt-5.6-luna --games 6 --players 7 --seed 41 --sides alternate"
+.venv/bin/python run_teams.py $M --guide none --out runs/exp3-A
+.venv/bin/python run_teams.py $M --guide none --memory memory/exp3-B --out runs/exp3-B
+.venv/bin/python run_teams.py $M --guide full --memory memory/exp3-C --out runs/exp3-C
+.venv/bin/python strategy_trace.py runs/exp3-B --judge claude-haiku-5-5
+```
+
+**The prompts**, rendered by the game code, are in `prompts/` (`show_prompts.py` rewrites them):
+system prompt with and without the guide, the task for every kind of move and statement, a whole
+in-game prompt, the after-game table talk, and the private reflection that rewrites the playbook.
+
+**What is recorded.** Each game record holds, per seat: the agent's name, its playbook before the
+game, every private reasoning with its place in the log, and its reflection and playbook after.
+`strategy_trace.py` turns that into a playbook history per agent (rules added and dropped after each
+game) and, with a judge model, four measures that do not depend on who won:
+
+- **discovery**: rules added, and how many are new relative to the prompt the agent played under;
+- **adoption**: of the new rules whose situation came up in a later game, how many were followed at least once;
+- **consistency**: of all the times a rule's situation came up, how often it was followed;
+- **reflection accuracy**: share of the factual claims in a reflection that match the reveal.
+
+Six games per condition is enough to see whether rules get written and used, not to compare win rates.
+Games played with a playbook are not independent of the games before them.

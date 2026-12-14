@@ -12,9 +12,9 @@ import anthropic
 
 from harness import SeatRefusal
 
-PRICES = {  # dollars per million tokens: input, output
-    "claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-5": (2.0, 10.0),
-    "claude-opus-5-5": (4.0, 20.0), "claude-fable-5-2": (8.0, 40.0),
+PRICES = {  # dollars per million tokens: input, cache read, output (cache writes cost 1.25x input)
+    "claude-haiku-5-5": (0.10, 0.01, 0.50), "claude-sonnet-5-5": (2.0, 0.10, 10.0),
+    "claude-opus-5-5": (4.0, 0.20, 20.0), "claude-fable-5-2": (8.0, 0.20, 40.0),
 }
 SPLIT = "\nCURRENT STATE\n"
 THINKING_ROOM = 2000          # max_tokens also has to cover the model's thinking
@@ -22,6 +22,8 @@ THINKING_ROOM = 2000          # max_tokens also has to cover the model's thinkin
 
 class ClaudeBackend:
     def __init__(self, model: str = "claude-haiku-5-5", effort: str = "low", client=None):
+        if model not in PRICES:
+            raise ValueError("no price listed for %r, so its spend could not be capped; add it to PRICES" % model)
         self.model, self.effort = model, effort
         self.client = client or anthropic.Anthropic()
         self.tokens = {"input": 0, "cache_write": 0, "cache_read": 0, "output": 0}
@@ -42,7 +44,9 @@ class ClaudeBackend:
         self.tokens["output"] += u.output_tokens
         if r.stop_reason == "refusal":
             self.refusals += 1
-            raise SeatRefusal("model refused")
+            exc = SeatRefusal("model refused")
+            exc.usage = (u.input_tokens + write + read, u.output_tokens)
+            raise exc
         text = "".join(b.text for b in r.content if b.type == "text")
         return text, u.input_tokens + write + read, u.output_tokens
 
@@ -63,7 +67,7 @@ class ClaudeBackend:
         return content
 
     def cost(self) -> float:
-        """Dollars spent so far (cache writes at 1.25x input, cache reads at 0.1x)."""
-        p_in, p_out = PRICES[self.model]
+        """Dollars spent so far."""
+        p_in, p_read, p_out = PRICES[self.model]
         t = self.tokens
-        return ((t["input"] + 1.25 * t["cache_write"] + 0.1 * t["cache_read"]) * p_in + t["output"] * p_out) / 1e6
+        return ((t["input"] + 1.25 * t["cache_write"]) * p_in + t["cache_read"] * p_read + t["output"] * p_out) / 1e6

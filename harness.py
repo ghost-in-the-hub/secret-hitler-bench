@@ -9,6 +9,7 @@ include "notes": the seat's private scratchpad, handed back on its next call.
 
 `view` is the engine's observation for that player, plus:
     view["feed"]   public events and statements, and the player's own private events, in order
+    view["thoughts"]  the player's own earlier private reasoning (when Config.carry_reasoning is on)
     view["notes"]  the player's scratchpad
 
 Seats are known to each other only as player numbers; labels never appear in a view.
@@ -33,6 +34,9 @@ class Config:
     discuss_after_policy: bool = True
     probe_beliefs: bool = True          # ask each living liberal after every round
     retries: int = 1                    # extra attempts after a bad answer, then a random legal move
+    speak_order: str = "president"      # "president": start at the President and go round; "random": shuffled
+    policy_talk: str = "enacting"       # after a policy the President who enacted it opens, under that round's number
+    carry_reasoning: bool = True        # show each player its own earlier private reasoning, in place in the log
 
 
 def clip(text: str, max_words: int) -> str:
@@ -48,7 +52,8 @@ def clip(text: str, max_words: int) -> str:
 
 
 class SeatRefusal(Exception):
-    """The seat declined to act."""
+    """The seat declined to act. `usage` is (prompt tokens, output tokens) the refused call still cost."""
+    usage = (0, 0)
 
 
 class SeatBudgetExceeded(Exception):
@@ -61,6 +66,7 @@ def run_game(seats: Sequence[Any], seed: int, config: Optional[Config] = None,
     n = len(seats)
     g = Game(n, seed=seed)
     rng = random.Random(seed * 7919 + 17)     # fallback moves only
+    talk_rng = random.Random(seed * 104729 + 5)   # speaking order, when it is random
     feed: List[Dict[str, Any]] = []           # events + statements; "to" None means public
     audit: List[Dict[str, Any]] = []          # decisions, beliefs, failures: never shown to seats
     notes = [""] * n
@@ -79,6 +85,8 @@ def run_game(seats: Sequence[Any], seed: int, config: Optional[Config] = None,
         del v["events"]
         v["feed"] = [e for e in feed if e["to"] is None or p in e["to"]]
         v["notes"] = notes[p]
+        if config.carry_reasoning:      # the player's own reasoning only; "seen" places it in the player's log
+            v["thoughts"] = [a for a in audit if a["type"] == "reasoning" and a["player"] == p]
         return v
 
     def call(p: int, stage: str, fn: Callable[[Optional[str]], Any],
@@ -97,7 +105,8 @@ def run_game(seats: Sequence[Any], seed: int, config: Optional[Config] = None,
                     notes[p] = resp["notes"][:config.max_note_chars]
                 if isinstance(resp.get("reasoning"), str):
                     audit.append({"type": "reasoning", "round": g.round, "player": p, "stage": stage,
-                                  "text": resp["reasoning"]})
+                                  "text": resp["reasoning"],
+                                  "seen": sum(1 for e in feed if e["to"] is None or p in e["to"])})
                 return True, value
             except SeatBudgetExceeded as exc:
                 out_of_budget[p] = True
@@ -141,6 +150,8 @@ def run_game(seats: Sequence[Any], seed: int, config: Optional[Config] = None,
         round_no = g.round if round_no is None else round_no
         first = g.president if first is None else first
         order = [(first + k) % n for k in range(n)]
+        if config.speak_order == "random":
+            talk_rng.shuffle(order)
         for p in [i for i in order if g.alive[i]]:
             def validate(resp: Dict[str, Any]) -> str:
                 text = resp.get("statement")
@@ -199,8 +210,13 @@ def run_game(seats: Sequence[Any], seed: int, config: Optional[Config] = None,
             for e in new:
                 if e["type"] == "vote_result":       # a failed vote has already moved the presidency on
                     discuss("vote", round_no=e["round"], first=e["president"])
-        if config.discuss_after_policy and any(e["type"] == "policy_enacted" for e in new):
-            discuss("policy")
+        if config.discuss_after_policy:
+            for e in new:
+                if e["type"] == "policy_enacted":
+                    # by now the engine has usually moved on to the next President, so name the round and the
+                    # opening speaker from the policy itself
+                    by_gov = e["source"] == "government" and g.last_president is not None
+                    discuss("policy", round_no=e["round"], first=g.last_president if by_gov else None)
         if config.probe_beliefs and g.round > round_before:
             probe(round_before)
 

@@ -144,8 +144,13 @@ class EchoBackend:
         import re
         self.prompts.append((system, user))
         task = user.split("YOUR TASK\n")[1]
-        if '"statement"' in task:
+        if '"playbook"' in task:
+            reply = {"what_happened": "we played", "went_wrong": ["I trusted a liar"], "next_time": "trust less",
+                     "from_the_table": "", "playbook": "As a Liberal: vote nein on anyone who buried a Liberal. %d" % len(self.prompts)}
+        elif '"statement"' in task:
             reply = {"statement": "I am a liberal, trust me.", "notes": "said my piece"}
+            if '"reasoning"' in task:
+                reply = dict(reasoning="secret plan %d" % len(self.prompts), **reply)
         elif '"fascist"' in task:
             keys = re.findall(r'"(\d+)": <0 to 1>', task.split('"hitler"')[0])
             reply = {"fascist": {k: 0.4 for k in keys}, "hitler": {k: 1 / len(keys) for k in keys}}
@@ -187,6 +192,309 @@ def test_llm_seat_plays_a_whole_game_through_text_prompts():
         except ValueError:
             continue
         raise AssertionError("parsed %r" % bad)
+
+
+def test_guide_switch_and_casual_talk():
+    from llm_seat import rules, speak_task
+    full, primer, none = rules(7, "full"), rules(7, "primer"), rules(7, "none")
+    assert "STRATEGY GUIDE" in full and "Never admit to discarding a Liberal" in full
+    assert "WHAT EVERY PLAYER KNOWS" in primer and "STRATEGY GUIDE" not in primer
+    assert "STRATEGY GUIDE" not in none and "WHAT EVERY PLAYER KNOWS" not in none
+    assert all("game night" in r for r in (full, primer, none))
+    assert "casual" in speak_task({"player": 1, "president": 0, "chancellor": 2, "feed": []}, "nomination", 60)
+
+
+def test_reflection_reveals_everything_and_builds_a_memory_file_per_agent():
+    import shutil
+    import tempfile
+    import reflection
+    from llm_seat import LLMSeat
+    folder = tempfile.mkdtemp()
+    try:
+        for game in range(2):
+            backend = EchoBackend()
+            mems = [reflection.Memory(folder, name) for name in reflection.NAMES[:7]]
+            seats = [LLMSeat("fake-model", backend, playbook=m.playbook) for m in mems]
+            r = run_game(seats, seed=40 + game)
+            in_game = len(backend.prompts)
+            out = reflection.reflect_on_game(r, seats, mems)
+            assert not out["failures"], out["failures"][:2]
+            assert len(out["talk"]) == 7 and all(p and p["playbook"] for p in out["personal"])
+            for i, role in enumerate(r["roles"]):                 # the reveal names every role
+                assert "P%d was %s" % (i, reflection.ROLE_NAME[role]) in out["reveal"]
+            n_gov = sum(1 for e in r["feed"] if e["type"] == "policy_enacted" and e["source"] == "government")
+            assert out["reveal"].count(" drew ") == n_gov
+            # nothing from after the game leaks into the game, and nothing hidden leaks before the reveal
+            assert all("THE GAME IS OVER" not in u for _, u in backend.prompts[:in_game])
+            assert all("THE GAME IS OVER" in u for _, u in backend.prompts[in_game:])
+            if game == 1:                                         # the playbook from game 1 is in game 2's prompts
+                assert all("YOUR PLAYBOOK" in u and "vote nein on anyone who buried" in u for _, u in backend.prompts)
+            else:
+                assert all("YOUR PLAYBOOK" not in u for _, u in backend.prompts[:in_game])
+        m = reflection.Memory(folder, reflection.NAMES[0])
+        assert m.games == 2 and m.playbook.startswith("As a Liberal") and m.journal.count("### Game") == 2
+        assert "- I trusted a liar" in m.journal
+    finally:
+        shutil.rmtree(folder)
+
+
+def test_after_policy_talk_opens_with_the_enacting_president_under_that_round():
+    from bots import HeuristicBot
+    checked = 0
+    for seed in range(12):
+        r = run_game([HeuristicBot(seed * 10 + i) for i in range(7)], seed=seed)
+        feed = r["feed"]
+        for i, e in enumerate(feed):
+            if e["type"] != "policy_enacted" or e["source"] != "government":
+                continue
+            gov = next(x for x in reversed(feed[:i]) if x["type"] == "vote_result" and x["passed"])
+            talk = []
+            for later in feed[i + 1:]:
+                if later["type"] == "nomination":
+                    break
+                if later["type"] == "statement" and later["phase"] == "policy":
+                    talk.append(later)
+            if talk:                                  # none when the policy ended the game
+                assert talk[0]["player"] == gov["president"], (seed, e["round"])
+                assert all(t["round"] == e["round"] for t in talk)
+                checked += 1
+    assert checked > 30
+    r = run_game([HeuristicBot(i) for i in range(7)], seed=3, config=Config(speak_order="random"))
+    firsts = [next(x for x in r["feed"][i + 1:] if x["type"] == "statement")["player"] == e["president"]
+              for i, e in enumerate(r["feed"]) if e["type"] == "nomination"]
+    assert not all(firsts)                            # random order does not always start at the President
+
+
+def _toy_game():
+    """P0 Liberal, P1 Fascist, P2 Hitler, P3 Liberal, P4 Liberal. P1 buries twice; only the first is talked about."""
+    def st(rnd, p, text):
+        return {"type": "statement", "round": rnd, "phase": "policy", "player": p, "text": text, "to": None}
+    def vote(rnd, pres, chan, votes):
+        return {"type": "vote_result", "round": rnd, "president": pres, "chancellor": chan, "passed": True,
+                "votes": {str(i): v for i, v in enumerate(votes)}, "to": None}
+    feed = [
+        {"type": "nomination", "round": 1, "president": 1, "chancellor": 0, "to": None},
+        vote(1, 1, 0, [True] * 5),
+        {"type": "president_draw", "round": 1, "cards": ["L", "F", "F"], "to": [1]},
+        {"type": "president_discard", "round": 1, "discarded": "L", "to": [1]},
+        {"type": "chancellor_receive", "round": 1, "cards": ["F", "F"], "to": [0]},
+        {"type": "chancellor_discard", "round": 1, "discarded": "F", "to": [0]},
+        {"type": "policy_enacted", "round": 1, "policy": "F", "source": "government", "to": None},
+        st(2, 1, "I binned the Liberal, sorry."), st(2, 0, "P1 discarded a Liberal? Wow."),   # old-style round number
+        {"type": "nomination", "round": 2, "president": 3, "chancellor": 1, "to": None},
+        vote(2, 3, 1, [False, True, True, True, False]),     # P3 is in the government: not counted; P0, P4 nein
+        {"type": "president_draw", "round": 2, "cards": ["L", "F", "F"], "to": [3]},
+        {"type": "president_discard", "round": 2, "discarded": "F", "to": [3]},
+        {"type": "chancellor_receive", "round": 2, "cards": ["L", "F"], "to": [1]},
+        {"type": "chancellor_discard", "round": 2, "discarded": "L", "to": [1]},
+        {"type": "policy_enacted", "round": 2, "policy": "F", "source": "government", "to": None},
+    ]
+    return {"game_id": "toy", "roles": ["liberal", "fascist", "hitler", "liberal", "liberal"], "feed": feed}
+
+
+def test_analysis_counts_only_burials_that_could_be_talked_about():
+    import analysis
+    g = _toy_game()
+    cs = analysis.chances(g)
+    assert [(c["round"], c["player"], c["buried"], c["could_speak"]) for c in cs] == [(1, 1, True, True), (2, 1, True, False)]
+    assert cs[0]["statement"].startswith("I binned")          # their own statement, not P0's accusation
+    m = analysis.measure([g], {})
+    assert (m["chances"], m["buried"], m["spoke"], m["confessed"]) == (2, 2, 1, 1)
+    assert (m["nein_after"], m["n_after"]) == (2, 2)          # P0 and P4; President P3's own ja is left out
+    assert analysis.measure([g], {"toy:1:1": False})["confessed"] == 0      # a judged label overrides the words
+
+
+def test_memory_file_survives_awkward_playbooks():
+    import shutil
+    import tempfile
+    import reflection
+    folder = tempfile.mkdtemp()
+    try:
+        m = reflection.Memory(folder, "Ada")
+        m.add("### Game 1 (g0): Liberal in seat P1, won\n## Journal\nsneaky heading", "")
+        m = reflection.Memory(folder, "Ada")
+        assert m.playbook == "" and m.games == 1              # "(nothing yet)" is not read back as a playbook
+        m.add("### Game 2 (g1): Fascist in seat P2, lost", "Liberal: watch claims.\n## Journal\n" + "word " * 400)
+        m = reflection.Memory(folder, "Ada")
+        assert m.games == 2 and m.journal.count("### Game") == 2
+        assert len(m.playbook.split()) <= reflection.PLAYBOOK_WORDS and "\n" in m.playbook
+        assert "## Journal" not in m.playbook and "word" not in m.journal
+    finally:
+        shutil.rmtree(folder)
+    r = {"winner": "fascist", "win_reason": "hitler_elected_chancellor", "rounds": 4, "roles": ["liberal"] * 3 + ["fascist", "hitler"], "feed": []}
+    assert "Hitler was elected Chancellor" in reflection.reveal(r)
+
+
+def test_refused_calls_are_counted_and_prices_are_per_model():
+    import claude_backend
+    import openai_backend
+    from harness import SeatRefusal
+    from llm_seat import LLMSeat
+
+    class Refuser:
+        def complete(self, system, user, max_tokens):
+            exc = SeatRefusal("no")
+            exc.usage = (900, 12)
+            raise exc
+    seat = LLMSeat("m", Refuser())
+    r = run_game([seat] + [__import__("bots").HeuristicBot(i) for i in range(4)], seed=1)
+    assert seat.usage["calls"] > 0 and seat.usage["input_tokens"] == 900 * seat.usage["calls"]
+    assert any(a["type"] == "failure" and a["kind"] == "refusal" for a in r["audit"])
+    b = claude_backend.ClaudeBackend("claude-opus-5-5", client=object())
+    b.tokens = {"input": 0, "cache_write": 0, "cache_read": 1_000_000, "output": 0}
+    assert abs(b.cost() - 0.20) < 1e-9
+    for make in (lambda: claude_backend.ClaudeBackend("claude-mystery", client=object()),
+                 lambda: openai_backend.OpenAIBackend("gpt-mystery", client=object())):
+        try:
+            make()
+        except ValueError:
+            continue
+        raise AssertionError("an unpriced model was accepted")
+
+
+def test_mixed_seating_scatters_models_regardless_of_role():
+    import shutil
+    import tempfile
+    import run_teams
+    a, b = EchoBackend(), EchoBackend()
+    a.cost = b.cost = lambda: 0.0
+    folder = tempfile.mkdtemp()
+    try:
+        recs = run_teams.play("claude:fake-a", "openai:fake-b", 6, 7, 9, folder, seating="mixed",
+                              backends={"claude:fake-a": a, "openai:fake-b": b})
+    finally:
+        shutil.rmtree(folder)
+    assert all(sorted(r["labels"]).count("fake-a") in (3, 4) for r in recs)
+    assert any(l == "fake-a" and role != "liberal" for r in recs for l, role in zip(r["labels"], r["roles"]))
+    assert any(l == "fake-b" and role == "liberal" for r in recs for l, role in zip(r["labels"], r["roles"]))
+
+
+def test_players_reason_before_speaking_and_see_only_their_own_reasoning():
+    import llm_seat
+    from llm_seat import LLMSeat
+    backend = EchoBackend()
+    seats = [LLMSeat("fake-model", backend) for _ in range(7)]
+    r = run_game(seats, seed=77)
+    spoken = [a for a in r["audit"] if a["type"] == "reasoning" and a["stage"].startswith("speak")]
+    said = [e for e in r["feed"] if e["type"] == "statement"]
+    assert len(spoken) == len(said) and all("seen" in a for a in spoken)
+    mine = {}                                              # secret plan text -> the player who wrote it
+    for a in spoken:
+        mine[a["text"]] = a["player"]
+    shown = 0
+    for _, user in backend.prompts:
+        me = int(user.split("You are P")[1].split(" ")[0])
+        for text in llm_seat.re.findall(r'Your own reasoning when speaking: "(secret plan \d+)"', user):
+            assert mine[text] == me, "a player was shown someone else's reasoning"
+            shown += 1
+    assert shown > len(spoken)                             # each thought comes back on later calls
+    # the log only ever grows at the end, so the front of a player's prompt repeats exactly
+    by_player = {}
+    for _, user in backend.prompts:
+        me = int(user.split("You are P")[1].split(" ")[0])
+        log = user.split("GAME LOG\n")[1].split("\n\nCURRENT STATE")[0]
+        if log == "(nothing has happened yet)":
+            continue
+        assert log.startswith(by_player.get(me, "")), "an earlier line of the log moved"
+        by_player[me] = log
+    # switched off: no reasoning asked for before statements and none shown back
+    off = EchoBackend()
+    r2 = run_game([LLMSeat("fake-model", off, think=False) for _ in range(7)], seed=77, config=Config(carry_reasoning=False))
+    assert not [a for a in r2["audit"] if a["type"] == "reasoning" and a["stage"].startswith("speak")]
+    assert all("Your own reasoning" not in u for _, u in off.prompts)
+
+
+def test_team_games_balance_sides_and_keep_a_memory_file_per_agent():
+    import shutil
+    import tempfile
+    import reflection
+    import run_teams
+    a, b = EchoBackend(), EchoBackend()
+    a.cost = b.cost = lambda: 0.0
+    folder, mem = tempfile.mkdtemp(), tempfile.mkdtemp()
+    try:
+        recs = run_teams.play("claude:fake-a", "openai:fake-b", 6, 7, 5, folder, guide="none", sides="alternate",
+                              memory=mem, backends={"claude:fake-a": a, "openai:fake-b": b})
+        files = sorted(f for f in __import__("os").listdir(mem) if f.endswith(".md"))
+        played = {f: reflection.Memory(mem, f[:-3]).games for f in files}
+        try:                                               # a second run may not pick up the first run's memory
+            run_teams.play("claude:fake-a", "openai:fake-b", 1, 7, 5, folder, guide="none", memory=mem)
+            raise AssertionError("a used memory folder was accepted for a new run")
+        except SystemExit:
+            pass
+        c, d = EchoBackend(), EchoBackend()
+        c.cost = d.cost = lambda: 0.0
+        again = run_teams.play("claude:fake-a", "openai:fake-b", 6, 7, 5, folder, guide="none", sides="alternate",
+                               backends={"claude:fake-a": c, "openai:fake-b": d})
+    finally:
+        shutil.rmtree(folder)
+        shutil.rmtree(mem)
+    sides = [r["teams"]["liberal"] for r in recs]
+    assert sorted(sides.count(s) for s in set(sides)) == [3, 3] and all(x != y for x, y in zip(sides, sides[1:]))
+    assert sides == [r["teams"]["liberal"] for r in again], "the same seed gives the same sides"
+    assert [r["roles"] for r in recs] == [r["roles"] for r in again], "and the same deals, with or without memory"
+    for r in recs:                                         # each agent's playbook is logged before and after
+        assert len(r["playbooks_before"]) == 7
+        assert all(b == "" for b, n in zip(r["playbooks_before"], r["games_before"]) if n == 0)
+        assert all(p["playbook"] for p in r["reflection"]["personal"])
+    later = [r for r in recs if any(r["games_before"])]
+    assert all(b for r in later for b, n in zip(r["playbooks_before"], r["games_before"]) if n)
+    for r in recs:                                         # one model per side, Hitler with the Fascists
+        lib = r["teams"]["liberal"].partition(":")[2]
+        assert all((l == lib) == (role == "liberal") for l, role in zip(r["labels"], r["roles"]))
+        assert all(n.startswith("claude-") == (l == "fake-a") for n, l in zip(r["agents"], r["labels"]))
+        assert len(set(r["agents"])) == 7 and not r["reflection"]["failures"]
+    assert len(files) == 8 and sum(played.values()) == 6 * 7      # four agents per model, seven seats a game
+    assert max(played.values()) - min(played.values()) <= 2       # nobody sits out much more than the rest
+    assert "YOUR PLAYBOOK" in a.prompts[-1][1] and "STRATEGY GUIDE" not in a.prompts[-1][0]
+
+
+def test_strategy_trace_follows_a_rule_from_reflection_into_later_games():
+    import shutil
+    import tempfile
+    import run_teams
+    import strategy_trace
+    a, b = EchoBackend(), EchoBackend()
+    a.cost = b.cost = lambda: 0.0
+    folder, mem = tempfile.mkdtemp(), tempfile.mkdtemp()
+    try:
+        recs = run_teams.play("claude:fake-a", "openai:fake-b", 4, 7, 5, folder, guide="none", sides="alternate",
+                              memory=mem, backends={"claude:fake-a": a, "openai:fake-b": b})
+    finally:
+        shutil.rmtree(folder)
+        shutil.rmtree(mem)
+    hist = strategy_trace.history(recs)
+    assert len(hist) == 8 and sum(len(e) for e in hist.values()) == 4 * 7
+    for entries in hist.values():                          # an agent's playbook carries from one game to its next
+        assert entries[0]["before"] == "" and entries[0]["added"]
+        assert all(x["after"] == y["before"] for x, y in zip(entries, entries[1:]))
+    assert "### After game 0" in strategy_trace.playbooks_md(hist)
+    asked = []
+
+    def judge(prompt):
+        asked.append(prompt)
+        if prompt.startswith("Below is the full instruction"):
+            return {"novelty": "new"}
+        if "LOG\n" in prompt:
+            assert "Your own reasoning when" in prompt, "the judge sees the agent's private reasoning"
+            return {"came_up": True, "followed": len(asked) % 2 == 0, "evidence": "x"}
+        return {"claims": 4, "wrong": 1, "errors": ["said it won"]}
+    out = strategy_trace.trace(recs, judge)["summary"]
+    assert out["novelty"]["new"] == out["rules_added"] > 0
+    assert out["accuracy"] == [3 * 28, 4 * 28] and 0 < out["consistency"][0] < out["consistency"][1]
+    assert out["adoption"][1] == out["new_rules_whose_situation_came_up_later"] > 0
+
+
+def test_no_card_claims_are_invited_before_the_draw():
+    import llm_seat
+    v = {"player": 0, "feed": [{"type": "vote_result", "president": 0, "chancellor": 2, "passed": True, "votes": {"0": True}}]}
+    assert "No policies have been drawn yet" in llm_seat.speak_task(v, "vote", 60)
+    v["feed"][0]["passed"] = False
+    assert "No policies have been drawn yet" not in llm_seat.speak_task(v, "vote", 60)
+    assert "whichever helps your party" in llm_seat.speak_task(
+        {"player": 0, "last_president": 0, "last_chancellor": 2,
+         "feed": [{"type": "policy_enacted", "source": "government", "policy": "F"}]}, "policy", 60)   # lying after is still allowed
+    assert "before the President draws" in llm_seat.rules(7, "none")
 
 
 def test_prompts_show_private_lines_only_to_their_owner():

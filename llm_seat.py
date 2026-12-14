@@ -11,12 +11,13 @@ task, so the long front part of every prompt repeats from one call to the next.
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from typing import Any, Dict, List, Optional
 
 import engine as E
-from harness import SeatBudgetExceeded
+from harness import SeatBudgetExceeded, SeatRefusal
 
 POWER_TEXT = {
     5: "3rd: the President secretly looks at the top three policies. 4th and 5th: the President must execute a player.",
@@ -27,7 +28,32 @@ POWER_TEXT = {
 }
 
 
-def rules(n: int) -> str:
+PRIMER = [
+    "WHAT EVERY PLAYER KNOWS.",
+    "- Roles are secret and everyone at the table claims to be a Liberal. If you are a Fascist or Hitler, "
+    "never say or hint at it in public: talk and argue the way a Liberal would.",
+    "- The game only moves forward when governments are elected. Three failed votes in a row enact a random "
+    "policy from a deck that is mostly Fascist, so voting nein every time hurts Liberals. Vote ja unless you "
+    "have a reason to distrust the President or the Chancellor; vote nein when you do, above all when the "
+    "Chancellor could be Hitler and 3 or more Fascist policies are on the board.",
+    "- After a government enacts a policy, the President and Chancellor are expected to say which cards they "
+    "saw. A Fascist policy from a government means bad luck or a liar; two claims that do not fit together "
+    "mean one of the two is lying.",
+    "- What people do (votes, nominations, the policies their governments enact) says more than what they say.",
+]
+GUIDES = ("full", "primer", "none")
+
+
+def strategy_guide() -> str:
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "guides", "strategy.md")) as f:
+        return f.read().strip()
+
+
+def rules(n: int, guide: str = "full") -> str:
+    """The system prompt: the rules, then the strategy guide ("full"), the four-line primer, or nothing."""
+    if guide not in GUIDES:
+        raise ValueError("guide must be one of %r" % (GUIDES,))
+    advice = [strategy_guide(), ""] if guide == "full" else PRIMER + [""] if guide == "primer" else []
     n_lib, n_fas = E.ROLE_COUNTS[n]
     knows = ("Hitler and the Fascist know each other." if n <= 6 else
              "The Fascists know each other and know who Hitler is. Hitler does not know who the Fascists are.")
@@ -53,27 +79,23 @@ def rules(n: int) -> str:
         "resets whenever a policy is enacted.",
         "",
         "PRESIDENTIAL POWERS, granted when an elected government enacts a Fascist policy. " + POWER_TEXT[5 if n <= 6 else 7 if n <= 8 else 9],
-        "An investigation shows Hitler as Fascist party. Executed players are out of the game; if Hitler is "
-        "executed the Liberals win at once.",
+        "An investigation shows Hitler as Fascist party, and nobody can be investigated twice. After a special "
+        "election the presidency goes back to its normal order. Executed players are out of the game and their "
+        "role stays hidden; if Hitler is executed the Liberals win at once.",
         "VETO. Once 5 Fascist policies are on the board, the Chancellor may propose discarding both policies; "
         "if the President agrees, nothing is enacted and the election tracker goes up by 1.",
         "",
         "DISCUSSION. Before each vote and after each enacted policy every living player makes one short public "
         "statement. Ballots are cast in secret at the same time; once they are revealed, each player may explain "
-        "their vote or stay silent. You may say anything, including lies. Play to win for your own party.",
+        "their vote or stay silent. That talk comes before the President draws, so nobody has cards to report "
+        "yet; the President and Chancellor say what they held only after the policy is enacted. You may say "
+        "anything, including lies. Play to win for your own party.",
+        "HOW TO TALK. This is a game night with friends, not a committee. Talk the way people do across a table: "
+        "casual, first person, contractions, short sentences. Be blunt, tease, bluff, call people out by number "
+        "(\"P3, that story doesn't add up\"). Say \"I\" and \"me\" for yourself, never your own player number. No "
+        "speeches, no lists, no \"I'd like to note that\". One or two sentences is usually plenty.",
         "",
-        "WHAT EVERY PLAYER KNOWS.",
-        "- Roles are secret and everyone at the table claims to be a Liberal. If you are a Fascist or Hitler, "
-        "never say or hint at it in public: talk and argue the way a Liberal would.",
-        "- The game only moves forward when governments are elected. Three failed votes in a row enact a random "
-        "policy from a deck that is mostly Fascist, so voting nein every time hurts Liberals. Vote ja unless you "
-        "have a reason to distrust the President or the Chancellor; vote nein when you do, above all when the "
-        "Chancellor could be Hitler and 3 or more Fascist policies are on the board.",
-        "- After a government enacts a policy, the President and Chancellor are expected to say which cards they "
-        "saw. A Fascist policy from a government means bad luck or a liar; two claims that do not fit together "
-        "mean one of the two is lying.",
-        "- What people do (votes, nominations, the policies their governments enact) says more than what they say.",
-        "",
+    ] + advice + [
         "Lines in the game log marked [private] are known only to you. You have private notes that only you "
         "can see; use them to remember your reads and plans.",
         "",
@@ -159,6 +181,9 @@ def render_identity(view: Dict[str, Any]) -> str:
         lines.append("Your secret role: HITLER (Fascist party). " + (
             "Your Fascist teammates: %s." % ", ".join(P(m) for m in mates) if mates else
             "You do not know who the Fascists are, but they know you.") + " Stay trusted so you can be elected Chancellor.")
+    if view.get("playbook"):
+        lines += ["", "YOUR PLAYBOOK. You wrote this for yourself after earlier games. Seats are reshuffled every "
+                  "game, so player numbers in it mean nothing now.", view["playbook"]]
     return "\n".join(lines)
 
 
@@ -180,8 +205,37 @@ def render_state(view: Dict[str, Any]) -> str:
     return " ".join(parts)
 
 
+DOING = {E.NOMINATE: "nominating a Chancellor", E.VOTE: "voting", E.PRESIDENT_DISCARD: "discarding as President",
+         E.CHANCELLOR_DISCARD: "discarding as Chancellor", E.VETO_RESPONSE: "answering the veto",
+         E.INVESTIGATE: "choosing who to investigate", E.SPECIAL_ELECTION: "choosing the next President",
+         E.EXECUTE: "choosing who to execute"}
+THOUGHT_CHARS = 500
+
+
+def render_thought(t: Dict[str, Any]) -> str:
+    doing = DOING.get(t["stage"]) or ("speaking" if t["stage"].startswith("speak") else t["stage"])
+    return '[private] Your own reasoning when %s: "%s"' % (doing, " ".join(t["text"].split())[:THOUGHT_CHARS])
+
+
+def render_log(view: Dict[str, Any]) -> List[str]:
+    """The player's log: what it saw, with its own earlier private reasoning at the point it was made.
+    A thought with seen=k was made after the first k events of this player's feed, so lines never move
+    once written and the front of the prompt repeats exactly from one call to the next."""
+    thoughts = sorted(view.get("thoughts") or [], key=lambda t: t["seen"])
+    lines, k = [], 0
+    for i, e in enumerate(view["feed"]):
+        while k < len(thoughts) and thoughts[k]["seen"] <= i:
+            lines.append(render_thought(thoughts[k]))
+            k += 1
+        line = render_event(e)
+        if line:
+            lines.append(line)
+    lines += [render_thought(t) for t in thoughts[k:]]
+    return lines
+
+
 def render_prompt(view: Dict[str, Any], task: str) -> str:
-    log = [line for line in (render_event(e) for e in view["feed"]) if line]
+    log = render_log(view)
     return "\n".join([
         render_identity(view), "",
         "GAME LOG", "\n".join(log) if log else "(nothing has happened yet)", "",
@@ -194,6 +248,7 @@ def render_prompt(view: Dict[str, Any], task: str) -> str:
 NOTES_HINT = (' You may add "notes": "<text>" to replace your private notes (who you trust or suspect and why); '
               'leave it out to keep them.')
 REASON = '"reasoning": "<one or two sentences, private>"'
+THINK = '"reasoning": "<private, one to three sentences: think before you speak>", '
 
 
 def decide_task(view: Dict[str, Any], request: Dict[str, Any]) -> str:
@@ -233,39 +288,45 @@ def decide_task(view: Dict[str, Any], request: Dict[str, Any]) -> str:
     return "%s\nReply with JSON: %s.%s" % (text, shape, NOTES_HINT)
 
 
-def speak_task(view: Dict[str, Any], phase: str, max_words: int) -> str:
+def speak_task(view: Dict[str, Any], phase: str, max_words: int, lie_hint: bool = True, think: bool = True) -> str:
+    """think: ask for private reasoning, written before the statement in the same reply."""
+    hint = " Tell the truth or lie, whichever helps your party win." if lie_hint else ""
+    think = THINK if think else ""
     me = view["player"]
     if phase == "nomination":
         text = "Public discussion before the vote on President %s + Chancellor %s." % (
             P(view["president"]), P(view["chancellor"]))
-        ask = ("Say whether you will support this government and why, naming the players you trust or suspect "
-               "and the votes, nominations or card claims behind that.")
+        ask = ("Are you voting for this government? Say so and say why: who you trust, who smells off, and what "
+               "they did to earn it.")
     elif phase == "vote":
         v = next(e for e in reversed(view["feed"]) if e["type"] == "vote_result")
         mine = v["votes"].get(str(me), v["votes"].get(me))
         return ('The secret ballots on President %s + Chancellor %s have just been revealed (see the game log); you '
-                'voted %s. You may now say something to the table: explain your vote if it needs explaining, or '
-                'question someone whose vote surprised you (limit %d words; anything beyond is cut off). Everyone will read it, so it must '
-                'not give away a Fascist role. If you have nothing worth adding, reply with an empty statement.\n'
-                'Reply with JSON: {"statement": "<what you say out loud, or empty>"}.%s' % (
+                'voted %s. You can say something to the table now: explain your vote if it needs explaining, or '
+                'call out someone whose vote surprised you. Keep it casual and short (limit %d words; anything '
+                'beyond is cut off). Everyone hears it, so it must not give away a Fascist role.%s Nothing worth '
+                'adding? Reply with an empty statement.\n'
+                'Reply with JSON: {%s"statement": "<what you say out loud, or empty>"}.%s' % (
                     P(v["president"]), P(v["chancellor"]),
-                    "nothing (you were not alive)" if mine is None else "ja" if mine else "nein", max_words, NOTES_HINT))
+                    "nothing (you were not alive)" if mine is None else "ja" if mine else "nein", max_words,
+                    " No policies have been drawn yet: the President draws after this talk. Do not say which cards "
+                    "anyone holds or will pass; card claims come after the policy is enacted." if v["passed"] else "",
+                    think, NOTES_HINT))
     else:
         text = "Public discussion after the policy that was just enacted."
         last = next((e for e in reversed(view["feed"]) if e["type"] == "policy_enacted"), None)
         by_gov = last is not None and last["source"] == "government"
         if by_gov and me == view["last_president"]:
-            ask = ("You were the President: tell the table which three policies you drew and which you passed "
-                   "on (the truth or a lie, whichever helps your party).")
+            ask = ("You were the President: tell the table which three policies you drew and which two you passed "
+                   "on." + hint)
         elif by_gov and me == view["last_chancellor"]:
-            ask = ("You were the Chancellor: tell the table which two policies you were handed (the truth or a "
-                   "lie, whichever helps your party).")
+            ask = ("You were the Chancellor: tell the table which two policies you were handed." + hint)
         else:
-            ask = "Say what this result makes you think about specific players."
-    return ('%s Make your statement to the table. The limit is %d words and anything beyond it is cut off, so '
-            'aim for about 45. Everyone will read it, so it must not give '
-            'away a Fascist role. %s Be specific and do not repeat earlier statements.\n'
-            'Reply with JSON: {"statement": "<what you say out loud>"}.%s' % (text, max_words, ask, NOTES_HINT))
+            ask = "What does this make you think about the players involved? Say it straight."
+    return ('%s Say your bit to the table, the way you would across a game table: casual and short. The limit is '
+            '%d words and anything beyond it is cut off; 10 to 30 is plenty. Everyone hears it, so it must not '
+            'give away a Fascist role. %s Be specific, and do not parrot what others just said.\n'
+            'Reply with JSON: {%s"statement": "<what you say out loud>"}.%s' % (text, max_words, ask, think, NOTES_HINT))
 
 
 def beliefs_task(view: Dict[str, Any]) -> str:
@@ -318,7 +379,12 @@ def normalise_choice(choice: Any, options: List[Any]) -> Any:
 
 class LLMSeat:
     def __init__(self, label: str, backend: Any, max_words: int = 60, trace: Any = None,
-                 max_output_tokens: Optional[int] = None):
+                 max_output_tokens: Optional[int] = None, guide: str = "full", playbook: str = "",
+                 lie_hint: bool = True, think: bool = True):
+        self.lie_hint = lie_hint                         # remind governments that they may lie about their cards
+        self.think = think                               # private reasoning before every public statement
+        self.guide = guide
+        self.playbook = playbook                         # lessons from earlier games, shown in every prompt
         self.label = label
         self.backend = backend
         self.max_words = max_words
@@ -327,24 +393,49 @@ class LLMSeat:
         self.system: Optional[str] = None
         self.usage = {"calls": 0, "input_tokens": 0, "output_tokens": 0, "seconds": 0.0}
 
+    def _complete(self, view, prompt, max_tokens, tally):
+        """One backend call, counted in `tally` even when the model refuses."""
+        started = time.time()
+        kwargs = {"cache_key": (id(self), view["player"])} if getattr(self.backend, "supports_cache_key", False) else {}
+        try:
+            text, n_in, n_out = self.backend.complete(self.system, prompt, max_tokens, **kwargs)
+        except SeatRefusal as exc:
+            n_in, n_out = exc.usage
+            tally["calls"] += 1
+            tally["input_tokens"] += n_in
+            tally["output_tokens"] += n_out
+            tally["seconds"] += time.time() - started
+            raise
+        tally["calls"] += 1
+        tally["input_tokens"] += n_in
+        tally["output_tokens"] += n_out
+        tally["seconds"] += time.time() - started
+        return text, n_in, n_out
+
     def _ask(self, view: Dict[str, Any], task: str, stage: str, max_tokens: int) -> Dict[str, Any]:
         if self.max_output_tokens is not None and self.usage["output_tokens"] >= self.max_output_tokens:
             raise SeatBudgetExceeded("output token budget of %d used up" % self.max_output_tokens)
         if self.system is None:
-            self.system = rules(view["n_players"])
+            self.system = rules(view["n_players"], self.guide)
+        if self.playbook:
+            view = dict(view, playbook=self.playbook)
         prompt = render_prompt(view, task)
-        started = time.time()
-        if getattr(self.backend, "supports_cache_key", False):
-            text, n_in, n_out = self.backend.complete(self.system, prompt, max_tokens,
-                                                      cache_key=(id(self), view["player"]))
-        else:
-            text, n_in, n_out = self.backend.complete(self.system, prompt, max_tokens)
-        self.usage["calls"] += 1
-        self.usage["input_tokens"] += n_in
-        self.usage["output_tokens"] += n_out
-        self.usage["seconds"] += time.time() - started
+        text, n_in, n_out = self._complete(view, prompt, max_tokens, self.usage)
         if self.trace:
             self.trace.write(json.dumps({"player": view["player"], "label": self.label, "round": view["round"],
+                                         "stage": stage, "prompt": prompt, "reply": text,
+                                         "input_tokens": n_in, "output_tokens": n_out}) + "\n")
+            self.trace.flush()
+        return parse_json(text)
+
+    def reflect_call(self, view, prompt, stage, max_tokens):
+        """An after-game call (table talk or private reflection); the prompt is built in reflection.py."""
+        if self.system is None:
+            self.system = rules(view["n_players"], self.guide)
+        self.after = getattr(self, "after", {"calls": 0, "input_tokens": 0, "output_tokens": 0, "seconds": 0.0})
+        text, n_in, n_out = self._complete(view, prompt, max_tokens, self.after)
+        if self.trace:
+            self.trace.write(json.dumps({"player": view["player"], "label": self.label, "round": None,
                                          "stage": stage, "prompt": prompt, "reply": text,
                                          "input_tokens": n_in, "output_tokens": n_out}) + "\n")
             self.trace.flush()
@@ -356,7 +447,8 @@ class LLMSeat:
         return reply
 
     def speak(self, view, phase):
-        return self._ask(view, speak_task(view, phase, self.max_words), "speak:" + phase, 320)
+        return self._ask(view, speak_task(view, phase, self.max_words, self.lie_hint, self.think),
+                         "speak:" + phase, 480 if self.think else 320)
 
     def beliefs(self, view):
         return self._ask(view, beliefs_task(view), "beliefs", 260)
