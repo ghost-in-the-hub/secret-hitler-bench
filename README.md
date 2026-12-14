@@ -149,7 +149,10 @@ What is held the same across the three:
   `reasoning` field written first. A player's own earlier reasoning is shown back to it in its game
   log, at the point it was written, so a plan made when discarding is still in front of it when it
   speaks. Nobody else ever sees it.
-- **Rules prompt, talk style, word limits, belief probes.**
+- **Rules prompt, talk style, word limits.**
+- **Belief probes.** After every round each living Liberal is asked privately for the probability that
+  each other player is a Fascist and is Hitler. This is on in all three conditions. It is scaffolding:
+  it gives Liberals, and only Liberals, an extra prompt to think about who is who.
 - **No strategy hints in the tasks.** Earlier runs told speakers "it must not give away a Fascist
   role", told governments "tell the truth or lie, whichever helps your party win", and labelled
   burials in the after-game reveal. All three are removed here; the rules still say lying is allowed.

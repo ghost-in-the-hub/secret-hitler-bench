@@ -379,12 +379,12 @@ P5 said: "I am a liberal, trust me."
 P6 said: "I am a liberal, trust me."
 
 YOUR TASK
-Now think it over on your own. Nobody else will read this. You played Fascist and your side lost. Using the reveal and the table talk, write:
-- "what_happened": the game in two or three sentences, from your seat.
-- "went_wrong": the mistakes that cost your side, yours first. Name the moment: what you saw, what you did, what you should have done. If you won, name what nearly lost it.
-- "next_time": what you will do differently, as concrete rules for a situation.
+Now think it over on your own. Nobody else will read this. You played Fascist and your side lost. Review the game, what was revealed and the table talk, and write:
+- "what_happened": the game in two or three sentences, from your seat, including what worked well.
+- "went_wrong": what did not work, and what you could have done differently.
+- "next_time": any lessons that might be useful in future games.
 - "from_the_table": anything useful someone else said after the game.
-- "playbook": your whole playbook, rewritten, at most 250 words. It will be shown to you at the start of every later game, in any role. Keep earlier lessons that still hold, fix or drop the ones this game proved wrong, add the new ones. Write rules about situations ("if <this happens>, then <do this>"), with a part for playing Liberal and a part for playing Fascist or Hitler. Seats are reshuffled every game, so never mention player numbers.
+- "playbook": your personal playbook, rewritten using what you have learned, at most 250 words. It will be shown to you at the start of every later game. Your role, seat, teammates and opponents may be different then, so never mention player numbers. What goes in it and how it is organised is up to you.
 YOUR PLAYBOOK BEFORE THIS GAME
 (empty: this was your first game)
 Reply with JSON: {"what_happened": "...", "went_wrong": "...", "next_time": "...", "from_the_table": "...", "playbook": "..."}
