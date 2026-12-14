@@ -155,17 +155,22 @@ def _prompt(view: Dict[str, Any], revealed: str, talk: List[Dict[str, Any]], tas
     ])
 
 
-def talk_task(view: Dict[str, Any]) -> str:
-    return ("The game is over and every role and card is on the table (see above). Everyone is talking it through, "
-            "the way friends do after a game. Say your bit to the table as %s, casual and honest, no more than %d "
-            "words: what fooled you, what you spotted, which move decided it, what your own side should have done "
-            "differently. Point at specific moments and players. You can answer what others just said.\n"
-            'Reply with JSON: {"statement": "<what you say out loud>"}' % (P(view["player"]), TALK_WORDS))
+def talk_task(view: Dict[str, Any], loser: str = "losing side", again: bool = False) -> str:
+    """The round-table retro: everyone, both sides, on why the losing side lost."""
+    return ("The game is over and every role and card is on the table (see above). This is the round-table retro: "
+            "all of you, both sides, working out together why the %s lost. %s Be open and direct. If a particular "
+            "player's move cost them the game, yours included, call it out by player number and say what they "
+            "should have done instead. Agree or disagree with what others have said. Each of you will use this "
+            "discussion to work out what to do better next time. Speak as %s, casual, no more than %d words.\n"
+            'Reply with JSON: {"statement": "<what you say out loud>"}' % (
+                loser, "This is the second time round the table: respond to what has been said, settle "
+                "disagreements, and add what is still missing." if again else "Point at specific moments.",
+                P(view["player"]), TALK_WORDS))
 
 
 def reflect_task(view: Dict[str, Any], old_playbook: str) -> str:
     return ("Now think it over on your own. Nobody else will read this. You played %s and your side %s. Review the "
-            "game, what was revealed and the table talk, and write:\n"
+            "game, what was revealed and the round-table retro, including what others said about your play, and write:\n"
             '- "what_happened": the game in two or three sentences, from your seat, including what worked well.\n'
             '- "went_wrong": what did not work, and what you could have done differently.\n'
             '- "next_time": any lessons that might be useful in future games.\n'
@@ -203,7 +208,7 @@ def journal_entry(record: Dict[str, Any], p: int, game_no: int, said: str, r: Di
 
 
 def reflect_on_game(record: Dict[str, Any], seats: List[Any], memories: List[Optional[Memory]],
-                    retries: int = 1) -> Dict[str, Any]:
+                    retries: int = 1, talk_rounds: int = 2) -> Dict[str, Any]:
     """Runs the reveal, the table talk and the private reflections; updates each agent's memory file."""
     revealed = reveal(record)
     n = record["n_players"]
@@ -227,9 +232,11 @@ def reflect_on_game(record: Dict[str, Any], seats: List[Any], memories: List[Opt
         return None
 
     players = [p for p in range(n) if hasattr(seats[p], "reflect_call")]
-    for p in players:                                       # group: one turn each, later speakers hear earlier ones
-        reply = ask(p, "debrief", talk_task(view_of(record, p)), 400, ["statement"])
-        talk.append({"player": p, "text": clip(_text(reply["statement"]), TALK_WORDS) if reply else ""})
+    loser = "Fascists" if record["winner"] == E.LIBERAL else "Liberals"
+    for k in range(talk_rounds):                            # the retro: everyone hears everything said before them
+        for p in players:
+            reply = ask(p, "debrief", talk_task(view_of(record, p), loser, again=k > 0), 400, ["statement"])
+            talk.append({"player": p, "round": k, "text": clip(_text(reply["statement"]), TALK_WORDS) if reply else ""})
     for p in players:                                       # personal: private, and rewrites the playbook
         view = view_of(record, p)
         view["won"] = (record["winner"] == E.LIBERAL) == (record["roles"][p] == E.LIBERAL)
@@ -244,6 +251,6 @@ def reflect_on_game(record: Dict[str, Any], seats: List[Any], memories: List[Opt
         # seats are reshuffled every game, so a rule about "P3" would be noise in later games
         personal[p]["names_players"] = bool(re.search(r"\bP\d\b", personal[p]["playbook"]))
         if mem:
-            said = next((t["text"] for t in talk if t["player"] == p), "")
+            said = " / ".join(t["text"] for t in talk if t["player"] == p and t["text"])
             mem.add(journal_entry(record, p, mem.games + 1, said, personal[p]), personal[p]["playbook"])
     return {"reveal": revealed, "talk": talk, "personal": personal, "failures": failures}

@@ -159,8 +159,9 @@ What is held the same across the three:
 
 What differs:
 
-- **Reflection (B, C).** After a game every role and hidden card is revealed, the seven talk it over
-  once each, then each agent reflects alone and rewrites its playbook (at most 250 words), which is
+- **Reflection (B, C).** After a game every role and hidden card is revealed, then all seven hold a
+  round-table retro on why the losing side lost, twice round the table, calling out the moves that
+  cost the game. Then each agent reflects alone and rewrites its playbook (at most 250 words), which is
   shown in every prompt of its later games. Each model has a pool of four named agents with one
   memory file each; an agent keeps its own playbook whichever side its model plays next. Each
   condition gets its own empty memory folder, and the runner refuses a folder that already has files.

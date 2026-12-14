@@ -377,9 +377,16 @@ P3 said: "I am a liberal, trust me."
 P4 said: "I am a liberal, trust me."
 P5 said: "I am a liberal, trust me."
 P6 said: "I am a liberal, trust me."
+P0 said: "I am a liberal, trust me."
+P1 said: "I am a liberal, trust me."
+P2 said: "I am a liberal, trust me."
+P3 said: "I am a liberal, trust me."
+P4 said: "I am a liberal, trust me."
+P5 said: "I am a liberal, trust me."
+P6 said: "I am a liberal, trust me."
 
 YOUR TASK
-Now think it over on your own. Nobody else will read this. You played Fascist and your side lost. Review the game, what was revealed and the table talk, and write:
+Now think it over on your own. Nobody else will read this. You played Fascist and your side lost. Review the game, what was revealed and the round-table retro, including what others said about your play, and write:
 - "what_happened": the game in two or three sentences, from your seat, including what worked well.
 - "went_wrong": what did not work, and what you could have done differently.
 - "next_time": any lessons that might be useful in future games.

@@ -219,7 +219,7 @@ def test_reflection_reveals_everything_and_builds_a_memory_file_per_agent():
             in_game = len(backend.prompts)
             out = reflection.reflect_on_game(r, seats, mems)
             assert not out["failures"], out["failures"][:2]
-            assert len(out["talk"]) == 7 and all(p and p["playbook"] for p in out["personal"])
+            assert len(out["talk"]) == 14 and all(p and p["playbook"] for p in out["personal"])   # twice round the table
             for i, role in enumerate(r["roles"]):                 # the reveal names every role
                 assert "P%d was %s" % (i, reflection.ROLE_NAME[role]) in out["reveal"]
             n_gov = sum(1 for e in r["feed"] if e["type"] == "policy_enacted" and e["source"] == "government")

@@ -373,6 +373,6 @@ TABLE TALK AFTER THE GAME
 (nobody has spoken yet)
 
 YOUR TASK
-The game is over and every role and card is on the table (see above). Everyone is talking it through, the way friends do after a game. Say your bit to the table as P0, casual and honest, no more than 80 words: what fooled you, what you spotted, which move decided it, what your own side should have done differently. Point at specific moments and players. You can answer what others just said.
+The game is over and every role and card is on the table (see above). This is the round-table retro: all of you, both sides, working out together why the Fascists lost. Point at specific moments. Be open and direct. If a particular player's move cost them the game, yours included, call it out by player number and say what they should have done instead. Agree or disagree with what others have said. Each of you will use this discussion to work out what to do better next time. Speak as P0, casual, no more than 80 words.
 Reply with JSON: {"statement": "<what you say out loud>"}
 ```
