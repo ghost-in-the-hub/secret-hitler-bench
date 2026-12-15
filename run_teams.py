@@ -60,7 +60,7 @@ def spend() -> float:
 def pools(liberal: str, fascist: str, players: int, memory: str) -> dict:
     """{spec: [Memory, ...]}: a pool of agents per model, big enough to fill either side."""
     n_lib, n_fas = E.ROLE_COUNTS[players]
-    size = max(n_lib, n_fas + 1)
+    size = players if liberal == fascist else max(n_lib, n_fas + 1)   # one model in every seat: everyone plays
     out = {}
     for k, spec in enumerate(dict.fromkeys([liberal, fascist])):
         provider = spec.partition(":")[0]
@@ -72,8 +72,8 @@ def play(liberal: str, fascist: str, games: int, players: int, seed: int, out: s
          effort: str = "low", max_dollars: float = 2.0, backends=None, seating: str = "teams",
          start: int = 0, sides: str = "fixed", memory: str = None, think: bool = True, carry: bool = True) -> list:
     """backends: optional {spec: backend} for tests; otherwise built from the specs."""
-    if memory and (seating != "teams" or liberal == fascist):
-        raise SystemExit("--memory needs --seating teams and two different models")
+    if memory and seating != "teams":
+        raise SystemExit("--memory needs --seating teams")
     if memory and not start and os.path.isdir(memory) and any(f.endswith(".md") for f in os.listdir(memory)):
         raise SystemExit("memory folder %r already holds agents; a new run needs an empty one (or --start to carry on)" % memory)
     if backends:

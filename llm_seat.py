@@ -41,19 +41,21 @@ PRIMER = [
     "mean one of the two is lying.",
     "- What people do (votes, nominations, the policies their governments enact) says more than what they say.",
 ]
-GUIDES = ("full", "primer", "none")
+GUIDES = ("full", "primer", "experienced", "principles", "none")
 
 
-def strategy_guide() -> str:
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "guides", "strategy.md")) as f:
+def strategy_guide(name: str = "strategy") -> str:
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "guides", name + ".md")) as f:
         return f.read().strip()
 
 
 def rules(n: int, guide: str = "full") -> str:
-    """The system prompt: the rules, then the strategy guide ("full"), the four-line primer, or nothing."""
+    """The system prompt: the rules, then the strategy guide ("full"), the four-line primer, the short
+    list of things experienced players know ("experienced"), or nothing."""
     if guide not in GUIDES:
         raise ValueError("guide must be one of %r" % (GUIDES,))
-    advice = [strategy_guide(), ""] if guide == "full" else PRIMER + [""] if guide == "primer" else []
+    advice = ([strategy_guide(), ""] if guide == "full" else PRIMER + [""] if guide == "primer"
+              else [strategy_guide(guide), ""] if guide in ("experienced", "principles") else [])
     n_lib, n_fas = E.ROLE_COUNTS[n]
     knows = ("Hitler and the Fascist know each other." if n <= 6 else
              "The Fascists know each other and know who Hitler is. Hitler does not know who the Fascists are.")

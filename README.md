@@ -117,6 +117,14 @@ over hundreds of games and compares with human games. It found that models playi
 their role hidden. This project differs in putting models in every seat, checking card claims against the
 real cards, and asking for probabilities instead of role guesses. No code or prompts were taken from it.
 
+## Credit: Clocktower
+
+The "things experienced players know" guides follow the format of the player prompt in Dwarkesh Patel's
+[Clocktower benchmark](https://github.com/dwarkeshsp/clocktower) (MIT licence): a short list of facts shown to every
+player, with no role-specific instructions. `guides/experienced.md` is written for Secret Hitler in that format, and
+its closing line on how each side wins adapts his. `guides/principles.md` is a more general variant. No code from
+that repository is used here.
+
 ## Credit and licence of the game
 
 Secret Hitler was created by Mike Boxleiter, Tommy Maranges and Max Temkin, with illustration by

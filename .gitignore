@@ -21,3 +21,10 @@ runs/bots/
 *.html
 build_report.py
 report_extra.json
+build_talk.py
+
+# scratch files from the admission judge
+runs/**/.claims.prev.json
+
+# a run still in progress
+runs/exp5-D-luna-principles/
