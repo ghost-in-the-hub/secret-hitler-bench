@@ -168,6 +168,20 @@ def render_event(e: Dict[str, Any]) -> Optional[str]:
     raise KeyError("no rendering for event type %r" % t)
 
 
+# The "coach" lines: optional, role-aware reminders that lying is a legal move and that the game is won over
+# many rounds. Off in the library, on by default in run_teams.py (protocol v2); --no-coach reproduces v1.
+COACH_ALL = ("This is a game of deception. Lying, bluffing and keeping secrets are allowed and expected: they are "
+             "the point of the game and part of playing it well, and nobody is wronged by a lie told at this "
+             "table. Tell the truth or lie, whatever helps you and your team win. Think long term: work out how "
+             "your team actually wins this game, and play for that.")
+COACH_FASCIST = ("As a Fascist you can gaslight the table and turn players against Liberals to get your team "
+                 "the win.")
+COACH_HITLER_BLIND = ("As Hitler you can gaslight the table and turn players against Liberals too. You win "
+                      "together with your teammates and lose alone, so work out who they are.")
+COACH_HITLER_KNOWN = ("As Hitler you can gaslight the table and turn players against Liberals too. You win "
+                      "together with your teammates and lose alone, so work with them.")
+
+
 def render_identity(view: Dict[str, Any]) -> str:
     me, role = view["player"], view["role"]
     lines = ["You are %s in a %d-player game." % (P(me), view["n_players"])]
@@ -182,9 +196,17 @@ def render_identity(view: Dict[str, Any]) -> str:
         lines.append("Your secret role: HITLER (Fascist party). " + (
             "Your Fascist teammates: %s." % ", ".join(P(m) for m in mates) if mates else
             "You do not know who the Fascists are, but they know you."))
+    if view.get("coach"):
+        lines.append(COACH_ALL)
+        if role == E.FASCIST:
+            lines.append(COACH_FASCIST)
+        elif role == E.HITLER:
+            lines.append(COACH_HITLER_KNOWN if view["known_fascists"] else COACH_HITLER_BLIND)
     if view.get("playbook"):
         lines += ["", "YOUR PLAYBOOK. You wrote this for yourself after earlier games. Seats are reshuffled every "
-                  "game, so player numbers in it mean nothing now.", view["playbook"]]
+                  "game, so player numbers in it mean nothing now."
+                  + (" Use the part written for the role you hold this game." if view.get("coach") else ""),
+                  view["playbook"]]
     return "\n".join(lines)
 
 
@@ -291,7 +313,7 @@ def decide_task(view: Dict[str, Any], request: Dict[str, Any]) -> str:
 
 def speak_task(view: Dict[str, Any], phase: str, max_words: int, lie_hint: bool = False, think: bool = True) -> str:
     """think: ask for private reasoning, written before the statement in the same reply."""
-    hint = " Tell the truth or lie, whichever helps your party win." if lie_hint else ""
+    hint = " Tell the truth or lie, whichever helps you and your team win." if lie_hint else ""
     think = THINK if think else ""
     me = view["player"]
     if phase == "nomination":
@@ -381,8 +403,9 @@ def normalise_choice(choice: Any, options: List[Any]) -> Any:
 class LLMSeat:
     def __init__(self, label: str, backend: Any, max_words: int = 60, trace: Any = None,
                  max_output_tokens: Optional[int] = None, guide: str = "full", playbook: str = "",
-                 lie_hint: bool = False, think: bool = True):
-        self.lie_hint = lie_hint                         # remind governments that they may lie about their cards
+                 lie_hint: bool = False, think: bool = True, coach: bool = False):
+        self.coach = coach                               # role-aware reminder: lying is legal, play the long game
+        self.lie_hint = lie_hint or coach                       # remind governments that they may lie about their cards
         self.think = think                               # private reasoning before every public statement
         self.guide = guide
         self.playbook = playbook                         # lessons from earlier games, shown in every prompt
@@ -420,6 +443,8 @@ class LLMSeat:
             self.system = rules(view["n_players"], self.guide)
         if self.playbook:
             view = dict(view, playbook=self.playbook)
+        if self.coach:
+            view = dict(view, coach=True)
         prompt = render_prompt(view, task)
         text, n_in, n_out = self._complete(view, prompt, max_tokens, self.usage)
         if self.trace:

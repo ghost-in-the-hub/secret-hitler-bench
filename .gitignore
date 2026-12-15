@@ -26,5 +26,12 @@ build_talk.py
 # scratch files from the admission judge
 runs/**/.claims.prev.json
 
-# a run still in progress
-runs/exp5-D-luna-principles/
+# experiments 5 and 6: the published copy is in exp_output/
+runs/exp5-*/
+runs/exp6-*/
+memory/exp5-*/
+memory/exp6-*/
+
+# local figures
+pixels/
+visuals/

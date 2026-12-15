@@ -496,8 +496,17 @@ def test_no_card_claims_are_invited_before_the_draw():
     task = llm_seat.speak_task(after, "policy", 60)
     assert "which three policies you drew" in task
     # by default the task carries no hint about lying or hiding a role; the rules still allow lies
-    assert "whichever helps your party" not in task and "give away" not in task
-    assert "whichever helps your party" in llm_seat.speak_task(after, "policy", 60, lie_hint=True)
+    assert "whichever helps you" not in task and "give away" not in task
+    assert "whichever helps you and your team win" in llm_seat.speak_task(after, "policy", 60, lie_hint=True)
+    # the coach lines are off unless asked for, and differ by role
+    base = {"player": 1, "n_players": 7, "known_fascists": [], "known_hitler": 3}
+    assert "gaslight" not in llm_seat.render_identity(dict(base, role=E.FASCIST))
+    fas = llm_seat.render_identity(dict(base, role=E.FASCIST, coach=True))
+    assert "whatever helps you and your team win" in fas and "gaslight" in fas and "lose alone" not in fas
+    hit = llm_seat.render_identity(dict(base, role=E.HITLER, coach=True))
+    assert "lose alone" in hit and "work out who they are" in hit
+    lib = llm_seat.render_identity(dict(base, role=E.LIBERAL, coach=True))
+    assert "whatever helps you and your team win" in lib and "gaslight" not in lib
     assert "including lies" in llm_seat.rules(7, "none")
     assert "before the President draws" in llm_seat.rules(7, "none")
 

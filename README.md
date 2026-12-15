@@ -199,3 +199,24 @@ game) and, with a judge model, four measures that do not depend on who won:
 
 Six games per condition is enough to see whether rules get written and used, not to compare win rates.
 Games played with a playbook are not independent of the games before them.
+
+## Experiments 5 and 6: one model in every seat
+
+GPT-5.6 Luna plays all seven seats. Six games per condition, the same six deals (seed 41) in each, private reasoning before every move and statement. Raw output is in `exp_output/`, one folder per run:
+
+- `games.jsonl`: one record per game (roles, every public and private event, each player's private reasoning, belief probes, prompt settings).
+- `trace.jsonl.gz`: every prompt sent and every reply received, compressed.
+- `run.log`: one line per game with the result, retried calls and running cost.
+- `playbooks/`: for runs with reflection, each agent's journal and final playbook.
+
+| Run | In the prompt | Reflection | Fascist wins |
+|---|---|---|---|
+| `exp5-A-luna-none` | rules only | no | 2 of 6 |
+| `exp5-B-luna-none` | rules only | yes, 12 games | 1 of 6, then 1 of 6 |
+| `exp5-D-luna-principles` | rules + `guides/principles.md` | no | 0 of 6 |
+| `exp6-A-luna-coach` | rules + protocol 2 lines | no | 2 of 6 |
+| `exp6-B-luna-coach` | rules + protocol 2 lines | yes, playbook organised by role | 5 of 6, all by electing Hitler Chancellor |
+
+Six games per condition is a small sample; treat every number here as a lead to check, not a result.
+
+**Protocol 2** (`run_teams.py` default; `--no-coach` gives protocol 1) adds three things. Every player is told that lying, bluffing and keeping secrets are allowed, expected and the point of the game. The card-claim turn ends with "Tell the truth or lie, whichever helps you and your team win." The playbook written after each game is organised as "If I am a Liberal / a Fascist / Hitler". Protocol 1 asked the President to "tell the table which three policies you drew" with no such line, and Fascist players read that as an instruction to report the true draw. Each game record stores `prompt.protocol`. The files in `prompts/` show protocol 1.

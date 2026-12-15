@@ -70,7 +70,8 @@ def pools(liberal: str, fascist: str, players: int, memory: str) -> dict:
 
 def play(liberal: str, fascist: str, games: int, players: int, seed: int, out: str, guide: str = "full",
          effort: str = "low", max_dollars: float = 2.0, backends=None, seating: str = "teams",
-         start: int = 0, sides: str = "fixed", memory: str = None, think: bool = True, carry: bool = True) -> list:
+         start: int = 0, sides: str = "fixed", memory: str = None, think: bool = True, carry: bool = True,
+         coach: bool = False) -> list:
     """backends: optional {spec: backend} for tests; otherwise built from the specs."""
     if memory and seating != "teams":
         raise SystemExit("--memory needs --seating teams")
@@ -108,7 +109,7 @@ def play(liberal: str, fascist: str, games: int, players: int, seed: int, out: s
                     rng.shuffle(chosen)
                     for p, m in zip(seats_of, chosen):
                         memories[p] = m
-            seats = [LLMSeat(s.partition(":")[2], backend(s, effort), trace=trace, guide=guide, think=think,
+            seats = [LLMSeat(s.partition(":")[2], backend(s, effort), trace=trace, guide=guide, think=think, coach=coach,
                              playbook=memories[p].playbook if memories[p] else "") for p, s in enumerate(specs)]
             started = time.time()
             record = run_game(seats, game_seed, Config(carry_reasoning=carry), game_id="g%05d" % i)
@@ -116,7 +117,7 @@ def play(liberal: str, fascist: str, games: int, players: int, seed: int, out: s
             record["seating"] = seating
             record["teams"] = {"liberal": lib, "fascist": fas} if seating == "teams" else None
             record["prompt"] = {"guide": guide, "style": "casual", "memory": bool(memory), "reasoning": think,
-                                "carry_reasoning": carry}
+                                "carry_reasoning": carry, "coach": coach, "protocol": 2 if coach else 1}
             if memory:
                 record["agents"] = [m.name for m in memories]
                 record["games_before"] = [m.games for m in memories]
@@ -150,11 +151,13 @@ if __name__ == "__main__":
     ap.add_argument("--memory", default=None, help="folder of per-agent memory files; turns on reflection")
     ap.add_argument("--no-reasoning", action="store_true", help="no private reasoning before public statements")
     ap.add_argument("--no-carry", action="store_true", help="do not show a player its own earlier reasoning")
+    ap.add_argument("--no-coach", action="store_true",
+                    help="protocol v1: leave out the 'tell the truth or lie, whatever helps your team win' lines")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     recs = play(a.liberal, a.fascist, a.games, a.players, a.seed, a.out, a.guide, a.effort, a.max_dollars,
                 seating=a.seating, start=a.start, sides=a.sides, memory=a.memory, think=not a.no_reasoning,
-                carry=not a.no_carry)
+                carry=not a.no_carry, coach=not a.no_coach)
     for spec, b in _made.items():
         print("%s tokens: %s; refusals: %d; cost: $%.3f" % (spec, b.tokens, b.refusals, b.cost()))
     print()

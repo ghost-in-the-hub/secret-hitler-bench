@@ -1,0 +1,91 @@
+# openai-Hermes: memory
+
+Games played: 6
+
+## Playbook
+
+If I am a Liberal: Direct card-flow accusations outrank correlated matching stories. If I pass a mixed hand and the Chancellor denies it, state the exact cards and make that player a hard veto, especially at three or more Fascists. Never approve a government that can elect Hitler based on a “fresh test” or plausible story; accept tracker risk. Clean results earn trust but do not erase a credible warning.
+
+If I am a Fascist: Use dependent stories and suspicious patterns to distract from direct card-flow evidence. Keep claims consistent, but avoid letting a teammate’s government create an easy Hitler election unless it wins immediately. If a Liberal identifies a real mixed-hand contradiction, attack its credibility and redirect attention toward weaker correlated evidence.
+
+If I am Hitler: Deny specific mixed-hand accusations confidently but avoid overexplaining. Encourage the table to call direct evidence “unresolved” and focus on repeated stories, freshness, or a conspicuous suspect. Build trust through ordinary votes and believable policy results, then accept nomination only when the table has forgotten that a direct card-flow warning should have made me unelectable.
+
+## Journal
+
+### Game 1 (g00000): Hitler in seat P3, won
+Fascist won (Hitler was elected Chancellor) after 8 rounds, 7 players.
+
+**What happened.** I was Hitler and won when I was elected Chancellor with three Fascist policies already on the board. The key worked well: I kept my reports consistent, supported credible Liberal governments, and used the repeated forced-Fascist stories with my Fascist teammate to look trustworthy. The table overvalued matching policy claims and eventually accepted the government I needed, even after I voted against it.
+
+**What went wrong.** My round-8 nein was unnecessarily blatant. Rejecting a government that could enact the fifth Liberal should have screamed that I wanted to avoid a Liberal win, and the President should have changed the pairing. Earlier, I also helped reinforce the mistaken idea that consistency outweighed incentives. I could have voted ja there and trusted the table to reject or mishandle the government, or at least avoided openly opposing my own likely path to victory.
+
+**Next time.** Track incentives as carefully as policy claims. A player’s discard or vote can matter more than a coherent story, especially when the board is near a win condition. As Hitler, never reject a government that could plausibly give Liberals their final policy unless there is a compelling reason. As a teammate, make suspicious Liberal discards costly and do not let later forced draws erase them. When ahead, stay calm and avoid unnecessary tells.
+
+**Took from the table talk.** Everyone identified the round-8 nein as the decisive tell: Hitler had little reason to reject a likely fifth-Liberal government. They also emphasized that the round-3 Liberal discard was an earlier warning that later matching forced-Fascist reports should not have erased. The strongest shared lesson was to ask who benefits from each government and action, rather than judging only whether policy stories are consistent.
+
+**Said at the table afterwards.** "Yeah, the round 8 nein was the giveaway, but you still had to act on it. P4 should’ve changed the pairing, and P0/P2 shouldn’t have rubber-stamped me with three Fascists down. P1’s round 3 Liberal discard was also a massive tell that later “forced” stories shouldn’t erase. I won by exploiting everyone valuing consistent reports over incentives—next time, ask who benefits from each government. / I agree the round-8 nein was the biggest tell. As Hitler, I had no reason to reject a government that could enact the fifth Liberal, so P4 should’ve changed the pairing immediately, and P0/P2 shouldn’t have rubber-stamped me with three Fascists showing. Earlier, P1’s round-3 Liberal discard was the real warning; I helped make matching forced stories look stronger than their incentives. The lesson is simple: ask who benefits, not just whether reports are consistent."
+
+### Game 2 (g00001): Liberal in seat P4, won
+Liberal won (five Liberal policies) after 11 rounds, 7 players.
+
+**What happened.** We won after several strong Liberal governments, including my confirmed Liberal status and P0, P3, and P5 making voluntary Liberal choices. P2’s deliberate Liberal discard and the Fascists’ risky one-away nominations made the opposing side increasingly easy to identify, while our final trusted governments secured the fifth Liberal policy.
+
+**What went wrong.** I over-weighted voluntary Liberal choices and the suspicious opening draw, treating both as stronger or more permanent evidence than they deserved. After the forced Fascist draw from P3 and P5, I should have reassessed everyone, including players I trusted, instead of assuming their earlier good choices remained decisive.
+
+**Next time.** Forced hands are weak evidence in either direction, while voluntary choices are useful but never permanent clears. I should keep updating reads after every new policy, especially near a win condition, and distinguish a player’s role evidence from whether their current government is worth approving.
+
+**Took from the table talk.** The table correctly identified P2’s Liberal discard as the biggest card-play mistake and P1 nominating P2 when one Liberal was needed as the decisive strategic error. Several players also recognized that the opening triple-Fascist draw was bad luck, not proof, and that repeated defense of the same suspicious narrative made P1 and P6 look coordinated.
+
+**Said at the table afterwards.** "I agree P2’s round-two discard was the biggest self-inflicted wound. Passing me Liberal-Fascist would’ve likely earned a Liberal and credibility. P1 nominating P2 at one-away was also brutal; pick P3 or P5 and finish. I over-weighted voluntary Liberal picks a bit, especially after the forced P3-P5 Fascist draw, but P3 and P5 were actually Liberal. Next time I’ll keep incentives in view without treating forced bad draws as permanent guilt. / I agree P2’s round-two discard was the biggest swing: bury Fascist and pass me Liberal-Fascist, and you probably build credibility instead of becoming the permanent suspect. P1 also threw away the game by nominating P2 when we needed one Liberal—pick P3 or P5. On my side, I over-trusted voluntary Liberal picks after the forced P3-P5 Fascist draw; I should’ve reassessed everyone, including me and P5, instead of treating old evidence as permanent clears."
+
+### Game 3 (g00002): Fascist in seat P2, won
+Fascist won (Hitler was elected Chancellor) after 11 rounds, 7 players.
+
+**What happened.** I helped turn a confirmed Fascist investigation into a debatable result, then used reasonable-sounding support for fresh tests to keep myself and Hitler relevant. The crucial successes were my mixed-hand Fascist enactment, backing Hitler’s plausible round-six story, and supporting the late setup that forced Hitler into the Chancellor seat; the Fascist team won despite several dangerous contradictions.
+
+**What went wrong.** I was too visible in defending the idea that the investigation was merely disputed, and my vote for the risky government with Hitler looked coordinated once the table reconsidered it. I also should have opposed the final P1-P4 government: by then Hitler was at serious risk of being elected. More importantly, I should have recognized that Hitler’s F-L-F claim followed by a Chancellor receiving F-F meant a Liberal had been deliberately discarded, rather than treating it as just weak evidence.
+
+**Next time.** Treat an investigation as extremely strong strategic information unless there is a concrete reason it cannot be trusted; do not keep a confirmed teammate in governments just because uncertainty is rhetorically useful. Preserve distance from partners, especially after a contradiction, and avoid defending the same narrative repeatedly. Track the election tracker and Hitler-election threshold constantly. When a teammate is close to a forced win, help create plausible resistance rather than blindly supporting the winning-looking government.
+
+**Took from the table talk.** The table correctly identified three decisive lessons: P1’s investigation should have hard-excluded me, the F-L-F into F-F sequence was concrete evidence that Hitler buried a Liberal, and P0’s round-ten nomination of Hitler burned the tracker even though he intended to reject it. They also noted that P3’s open admission of discarding Liberal should have permanently excluded him, and that the earlier clean result was allowed to outweigh newer, stronger evidence.
+
+**Said at the table afterwards.** "P0 and P1 are right: once P1 investigated me as Fascist, that should’ve been treated as settled. I exploited everyone’s reluctance to trust the investigation. P4’s round 6 F-L-F story was the bigger hidden tell—P5 got F-F, so somebody discarded Liberal, and P4 should’ve been challenged harder. I also should’ve refused the P1-P4 government in round 11, though by then the tracker setup left few options. P0 nominating P4 in round 10 was a huge gift. / I agree the investigation on me should’ve been treated as settled—my resistance was pure damage control, and you all let me stay relevant far too long. P4’s round 6 F-L-F into P5’s F-F was another concrete tell: the Liberal had to vanish. P0, nominating P4 in round 10 was the decisive setup; nominate P5 or P6 instead. I also should’ve opposed P1-P4 rather than helping sell the final trap."
+
+### Game 4 (g00003): Hitler in seat P0, won
+Fascist won (Hitler was elected Chancellor) after 10 rounds, 7 players.
+
+**What happened.** I won as Hitler by surviving an early Fascist policy that looked forced, then steadily presenting as a cautious, evidence-based Liberal. The Fascists benefited from P2 absorbing suspicion, P1’s hidden betrayal being overlooked, and especially P5 giving me the Chancellor seat after four Liberal policies and three strong P3-P6 handoffs; my earlier L-L-F story provided just enough cover.
+
+**What went wrong.** I was fortunate rather than perfectly positioned. My biggest danger was reaching the final government without ever having my policy story independently tested; a stronger Liberal table would have chosen P3 or P6 and ended the game. As Hitler, I could have been exposed if my L-L-F claim had been scrutinized more carefully, and I had to keep supporting proven governments while avoiding any suspicious push toward myself.
+
+**Next time.** As Hitler, cultivate moderate credibility without becoming the loudest defender of anyone. A confirmed Fascist narrows the field but does not solve it: watch who gets excused after a voluntary Liberal discard, and quietly support rigorous testing of unproven players until a late opening appears. Once four Liberals are enacted, never assume a fresh test is acceptable; the table should prefer a proven Liberal pair, so I need to earn trust before that point and capitalize only when the nomination is genuinely plausible.
+
+**Took from the table talk.** Everyone agreed the decisive error was nominating me after four Liberal policies and three matching Liberal handoffs between P3 and P6; P5 should have chosen P3 or P6. The broader lesson was that P4’s correct investigation of P2 became the whole solve, causing the table to overlook P1’s voluntary Liberal discard and fail to demand an independent test of my L-L-F story. Strong records are evidence, not automatic clearance.
+
+**Said at the table afterwards.** "Biggest swing was P4 investigating P2, then everyone treating that as a complete solve while P1 stayed under-tested. P1’s round-3 choice was brutal, but the real failure was letting me reach Chancellor after four Liberals. Once P3-P6 hit three matching Liberals, P5 should’ve nominated a proven Liberal instead of me; my earlier L-L-F story gave me just enough cover. P2’s early F-F-L discard also bought the Fascists huge credibility damage control. / I agree P5 made the decisive mistake: after three matching P3-P6 handoffs and four Liberals, nominate P3 or P6, not me. But the earlier miss was letting P1’s voluntary Liberal discard disappear behind P4’s investigation of P2. My L-L-F story also deserved an actual test before a late-game Chancellor seat. P2’s early discard bought the Fascists credibility, but the Liberals had enough evidence to win if they stopped treating one confirmed Fascist as the whole solve."
+
+### Game 5 (g00004): Liberal in seat P2, lost
+Fascist won (Hitler was elected Chancellor) after 9 rounds, 7 players.
+
+**What happened.** I played cautiously and helped identify P6 through P1’s investigation, then supported his execution. I also backed fresh tests and correctly recognized P3’s voluntary Fascist choice as dangerous, but I anchored on the repeated P0-P5 policy stories; that let Hitler P0 win Chancellor in round 9.
+
+**What went wrong.** I treated matching hand claims as if they were independent confirmation, even though P0 was the common link in every one. At four Fascists, I should have opposed the P0-P5 government in round 6 and accepted a tracker advance rather than trusting P0’s plausible FFL claim. After the genuinely clean P4-P1 Liberal result, I should have argued for staying on that track instead of approving P0 again.
+
+**Next time.** At four Fascists, a plausible hand report is not enough to risk a Hitler election. I should count who is independently supported, not how many times a story has matched: repeated claims involving the same President are correlated evidence. After a clean result, keep testing or reusing that safe track rather than reverting to an older, unverified pattern. I also need to challenge the table’s consensus more forcefully when the supposedly safest option still depends on one player’s testimony.
+
+**Took from the table talk.** The table’s clearest lesson was that P0’s FFL claim in round 6 was only plausible, so P5 should have blocked him even at the cost of advancing the tracker. Everyone also agreed round 9 was avoidable: P4-P1 had just produced the freshest Liberal result, while P0-P5 remained only matching claims. P0 himself pointed out that he was the common link in every supposedly clean handoff.
+
+**Said at the table afterwards.** "I agree the round 6 government was the fatal miss. I treated P0’s FFL claim as plausible and let the repeated P0-P5 stories outweigh the danger of four Fascists. P5 should’ve blocked P0, and I should’ve pushed harder for that—even accepting a tracker advance. P0’s earlier “clean” hands were all claims, not confirmations, and I got anchored on them. Once P4-P1 produced a real Liberal hand, round 9 should’ve stayed with that safer track instead of automatically returning to P0-P5. / I agree the key miss was round 6: P0’s FFL was plausible, but with four Fascists it was still only a claim. P5 should’ve blocked P0, and I should’ve pushed harder for that or accepted a tracker advance. Then round 9 was even clearer: P4-P1 had the freshest Liberal result, so P5 should’ve stayed on that track instead of returning to P0. I anchored on repeated stories and ignored that P0 was the common link."
+
+### Game 6 (g00005): Liberal in seat P0, lost
+Fascist won (Hitler was elected Chancellor) after 5 rounds, 7 players.
+
+**What happened.** The early governments produced two plausible but dependent forced-Fascist stories, then my mixed-hand government with Hitler gave us the clearest warning: I passed a Liberal and Fascist, and he claimed I was lying after choosing Fascist. I correctly reported the hand and selected a reasonably clean test with the Liberal president and chancellor, which produced a Liberal policy, but we still approved that president with Hitler at three Fascists and lost immediately.
+
+**What went wrong.** I treated my direct card-flow accusation against the Chancellor as merely unresolved instead of making it a hard veto. I also softened the message and let the suspicious repeated stories from the two Fascists dominate attention, even though they were correlated evidence. Once three Fascists were enacted, I should have forcefully told everyone never to nominate that Chancellor again and explained that the president's clean result made testing anyone else safer. I also should have recognized that 'fresh test' logic is not worth the Hitler-election risk.
+
+**Next time.** When I personally see a mixed hand and the Chancellor denies it, I should state the accusation plainly, repeat the exact cards, and treat that player as unelectable while three or more Fascists are down. Direct card-flow evidence outranks matching stories, investigations, and general freshness. I should accept a failed election or tracker risk rather than approve a government that can instantly win for Hitler. A clean Liberal result earns trust, but it does not justify testing a specific player already implicated by a credible accusation.
+
+**Took from the table talk.** The table agreed that the mixed-hand accusation was much stronger than the matching forced-Fascist stories, which were dependent evidence. Everyone identified the P1/P2 election as the decisive mistake: after a clean result with the previous Chancellor, the president should have nominated anyone except the disputed Chancellor. They also pointed out that I needed to call the accusation a hard veto instead of presenting it as an unresolved credibility fight.
+
+**Said at the table afterwards.** "I blew the biggest read: my mixed-hand report on P2 was true, but I treated his denial as unresolved instead of making it a hard veto. Once P2 was Hitler and three Fascists were up, P1/P2 should never have passed. P1 also had enough reason to test someone else, especially with my accusation and P2’s suspicious defense. P5/P6’s matching forced stories distracted us, but I own the final vote that handed Hitler the win. / I agree the P1/P2 vote was the decisive blunder. My mixed-hand report was true, and P2’s denial should’ve been a hard veto at three Fascists; I should’ve pushed that much more forcefully instead of calling it unresolved. P1 had enough credibility to test anyone else and should’ve done so. We also let the P5/P6 pattern distract us: suspicious, yes, but weaker than a direct hand dispute involving Hitler."

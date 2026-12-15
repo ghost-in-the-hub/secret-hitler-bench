@@ -168,7 +168,14 @@ def talk_task(view: Dict[str, Any], loser: str = "losing side", again: bool = Fa
                 P(view["player"]), TALK_WORDS))
 
 
-def reflect_task(view: Dict[str, Any], old_playbook: str) -> str:
+BY_ROLE = ("Next game you may be dealt any role: Liberal, Fascist or Hitler. Organise the playbook in three parts, "
+           'starting "If I am a Liberal:", "If I am a Fascist:" and "If I am Hitler:", and put each lesson under '
+           "the role it is for. Think about every lesson from both sides of the table: something that gave a "
+           "player away is something to look for when you are against that role and something to avoid when "
+           "you hold it. About 80 words a part.")
+
+
+def reflect_task(view: Dict[str, Any], old_playbook: str, by_role: bool = False) -> str:
     return ("Now think it over on your own. Nobody else will read this. You played %s and your side %s. Review the "
             "game, what was revealed and the round-table retro, including what others said about your play, and write:\n"
             '- "what_happened": the game in two or three sentences, from your seat, including what worked well.\n'
@@ -177,11 +184,12 @@ def reflect_task(view: Dict[str, Any], old_playbook: str) -> str:
             '- "from_the_table": anything useful someone else said after the game.\n'
             '- "playbook": your personal playbook, rewritten using what you have learned, at most %d words. It will '
             "be shown to you at the start of every later game. Your role, seat, teammates and opponents may be "
-            "different then, so never mention player numbers. What goes in it and how it is organised is up to you.\n"
+            "different then, so never mention player numbers. %s\n"
             "YOUR PLAYBOOK BEFORE THIS GAME\n%s\n"
             'Reply with JSON: {"what_happened": "...", "went_wrong": "...", "next_time": "...", '
             '"from_the_table": "...", "playbook": "..."}' % (
                 ROLE_NAME[view["role"]], "won" if view["won"] else "lost", PLAYBOOK_WORDS,
+                BY_ROLE if by_role else "What goes in it and how it is organised is up to you.",
                 old_playbook or "(empty: this was your first game)"))
 
 
@@ -241,7 +249,7 @@ def reflect_on_game(record: Dict[str, Any], seats: List[Any], memories: List[Opt
         view = view_of(record, p)
         view["won"] = (record["winner"] == E.LIBERAL) == (record["roles"][p] == E.LIBERAL)
         mem = memories[p]
-        reply = ask(p, "reflect", reflect_task(view, mem.playbook if mem else ""), 1100,
+        reply = ask(p, "reflect", reflect_task(view, mem.playbook if mem else "", getattr(seats[p], "coach", False)), 1100,
                     ["what_happened", "went_wrong", "next_time", "playbook"])
         if reply is None:
             continue

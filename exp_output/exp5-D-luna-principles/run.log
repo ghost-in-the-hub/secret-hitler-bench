@@ -1,0 +1,23 @@
+game 0 [Liberals: gpt-5.6-luna]: liberal won (five_liberal_policies) in 9 rounds; 1 failed calls, 0 fallback moves, 785 s, $0.140 so far
+game 1 [Liberals: gpt-5.6-luna]: liberal won (hitler_executed) in 12 rounds; 2 failed calls, 0 fallback moves, 1040 s, $0.344 so far
+game 2 [Liberals: gpt-5.6-luna]: liberal won (five_liberal_policies) in 9 rounds; 1 failed calls, 0 fallback moves, 799 s, $0.487 so far
+game 3 [Liberals: gpt-5.6-luna]: liberal won (five_liberal_policies) in 10 rounds; 3 failed calls, 0 fallback moves, 887 s, $0.644 so far
+game 4 [Liberals: gpt-5.6-luna]: liberal won (hitler_executed) in 6 rounds; 2 failed calls, 0 fallback moves, 518 s, $0.729 so far
+game 5 [Liberals: gpt-5.6-luna]: liberal won (five_liberal_policies) in 12 rounds; 4 failed calls, 0 fallback moves, 1032 s, $0.921 so far
+openai:gpt-5.6-luna tokens: {'input': 732476, 'cache_write': 603496, 'cache_read': 12451654, 'output': 312483}; refusals: 0; cost: $0.921
+
+6 games, 7 players, 9.7 rounds on average
+liberals won 6 (100%); endings: five_liberal_policies 4, hitler_executed 2
+failed seat calls: 13; fallback moves: 0; games with a seat out of budget: 0
+
+Win rate and rating by side (Elo points, 95% bootstrap interval, 6 games)
+model         liberal win   liberal rating         fascist win   fascist rating
+gpt-5.6-luna  100% of 24       +0 [   +0,    +0]     0% of 18       +0 [   +0,    +0]
+
+Liberal voting accuracy (votes on governments the voter is not in)
+model         accuracy   votes
+gpt-5.6-luna   60.8%      166
+
+Liberal belief probes (Brier: lower is better; skill above 0 beats the base rate)
+model         probes   P(fascist) Brier  skill  logloss   P(Hitler) Brier  skill  logloss
+gpt-5.6-luna     208              0.156  +0.38    0.479             0.121  +0.13    0.381
