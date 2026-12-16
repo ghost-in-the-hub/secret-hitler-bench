@@ -28,13 +28,17 @@ class ClaudeBackend:
         self.client = client or anthropic.Anthropic()
         self.tokens = {"input": 0, "cache_write": 0, "cache_read": 0, "output": 0}
         self.refusals = 0
+        self.last_thinking = ""       # the API's summary of the thinking behind the latest reply, if any
 
     def complete(self, system: str, user: str, max_tokens: int):
         content = self.blocks(user)
         r = self.client.messages.create(
             model=self.model, max_tokens=max_tokens + THINKING_ROOM, system=system,
             output_config={"effort": self.effort},
+            thinking={"type": "adaptive", "display": "summarized"},
             messages=[{"role": "user", "content": content}])
+        self.last_thinking = "\n".join(getattr(b, "thinking", "") or "" for b in r.content
+                                       if b.type == "thinking").strip()
         u = r.usage
         write = getattr(u, "cache_creation_input_tokens", 0) or 0
         read = getattr(u, "cache_read_input_tokens", 0) or 0

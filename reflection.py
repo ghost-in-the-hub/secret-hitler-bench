@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Optional
 
 import engine as E
 from harness import clip
+import llm_seat
 from llm_seat import P, _cards, render_identity, render_log
 
 NAMES = ["Zeus", "Hera", "Athena", "Apollo", "Artemis", "Hermes", "Ares", "Demeter", "Poseidon", "Hestia"]
@@ -144,7 +145,8 @@ def reveal(record: Dict[str, Any]) -> str:
 
 def _prompt(view: Dict[str, Any], revealed: str, talk: List[Dict[str, Any]], task: str) -> str:
     log = render_log(view)
-    said = ['%s said: "%s"' % (P(t["player"]), t["text"]) for t in talk if t["text"]]
+    mine = view["player"] if llm_seat._TABLE is not None else None       # at a named table your own words read "You said"
+    said = ['%s said: "%s"' % ("You" if t["player"] == mine else P(t["player"]), t["text"]) for t in talk if t["text"]]
     return "\n".join([
         render_identity(view), "",
         "GAME LOG", "\n".join(log), "",
@@ -159,13 +161,13 @@ def talk_task(view: Dict[str, Any], loser: str = "losing side", again: bool = Fa
     """The round-table retro: everyone, both sides, on why the losing side lost."""
     return ("The game is over and every role and card is on the table (see above). This is the round-table retro: "
             "all of you, both sides, working out together why the %s lost. %s Be open and direct. If a particular "
-            "player's move cost them the game, yours included, call it out by player number and say what they "
+            "player's move cost them the game, yours included, call it out by %s and say what they "
             "should have done instead. Agree or disagree with what others have said. Each of you will use this "
             "discussion to work out what to do better next time. Speak as %s, casual, no more than %d words.\n"
             'Reply with JSON: {"statement": "<what you say out loud>"}' % (
                 loser, "This is the second time round the table: respond to what has been said, settle "
                 "disagreements, and add what is still missing." if again else "Point at specific moments.",
-                P(view["player"]), TALK_WORDS))
+                "name" if llm_seat._TABLE is not None else "player number", P(view["player"]), TALK_WORDS))
 
 
 BY_ROLE = ("Next game you may be dealt any role: Liberal, Fascist or Hitler. Organise the playbook in three parts, "
@@ -228,6 +230,8 @@ def reflect_on_game(record: Dict[str, Any], seats: List[Any], memories: List[Opt
         view = view_of(record, p)
         if getattr(seats[p], "playbook", ""):               # same opening as the in-game prompts
             view["playbook"] = seats[p].playbook
+        if getattr(seats[p], "persona", ""):
+            view["persona"] = seats[p].persona
         for attempt in range(retries + 1):
             try:
                 reply = seats[p].reflect_call(view, _prompt(view, revealed, talk, task), stage, max_tokens)
@@ -257,7 +261,8 @@ def reflect_on_game(record: Dict[str, Any], seats: List[Any], memories: List[Opt
                                                          "from_the_table", "playbook")}
         personal[p]["playbook"] = _cap(_plain(personal[p]["playbook"]), PLAYBOOK_WORDS)
         # seats are reshuffled every game, so a rule about "P3" would be noise in later games
-        personal[p]["names_players"] = bool(re.search(r"\bP\d\b", personal[p]["playbook"]))
+        personal[p]["names_players"] = bool(re.search(r"\bP\d\b", personal[p]["playbook"])) or any(
+            re.search(r"\b%s\b" % nm, personal[p]["playbook"]) for nm in (llm_seat._TABLE or []))
         if mem:
             said = " / ".join(t["text"] for t in talk if t["player"] == p and t["text"])
             mem.add(journal_entry(record, p, mem.games + 1, said, personal[p]), personal[p]["playbook"])

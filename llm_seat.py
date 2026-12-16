@@ -107,8 +107,64 @@ def rules(n: int, guide: str = "full") -> str:
 
 # ------------------------------------------------------------------ rendering a view as text
 
+# Protocol 3: every agent has a name and a short persona, and the table is shown by name, not by seat number.
+PERSONAS = [
+    ("Emma", "a software engineer",
+     "Analytical and dry. You lay your reasoning out step by step, like debugging, and you stay sceptical until "
+     "someone shows you evidence. Deadpan humour."),
+    ("Raj", "a high-school chemistry teacher",
+     "Warm and patient. You explain things, give people the benefit of the doubt and try to keep the peace; you "
+     "are slow to accuse, and firm once you do."),
+    ("Sofia", "an ER nurse",
+     "Blunt and aggressive. Short sentences. You call people out to their face, you do not soften it, and you "
+     "do not back down when pushed."),
+    ("Marcus", "an architect",
+     "Quiet and passive. You say little, dislike confrontation and tend to go along with the table unless "
+     "something really bothers you; when you do speak up, it is brief."),
+    ("Yuki", "a graphic designer",
+     "Gen Z and very online. Lowercase energy, slang (sus, lowkey, no cap, fr, the vibes are off), teasing and "
+     "jokes. You go on vibes first and reasons second."),
+    ("Omar", "an accountant",
+     "Argumentative; you love a debate. You question every claim, play devil's advocate, want receipts, and "
+     "will happily argue a point for its own sake."),
+    ("Claire", "a journalist",
+     "Open and curious. You ask a lot of questions, think out loud, and change your mind in public when "
+     "someone persuades you."),
+    ("Diego", "a chef",
+     "Loud and theatrical. Big reactions, strong opinions fast, quick to accuse and just as quick to laugh it off."),
+    ("Nina", "a biology grad student",
+     "An anxious over-thinker. You hedge, second-guess yourself out loud and worry about being wrong, but you "
+     "notice small details others miss."),
+    ("Tom", "a carpenter",
+     "Laconic and stubborn. Plain words, no fuss; once you have made up your mind about someone it takes a lot "
+     "to move you."),
+]
+JOBS = {name: job for name, job, _ in PERSONAS}
+MANNER = {name: manner for name, _, manner in PERSONAS}
+_TABLE: Optional[List[str]] = None       # names in seat order for the game being rendered; None: seat numbers
+
+
+def set_table(names: Optional[List[str]]) -> None:
+    global _TABLE
+    _TABLE = list(names) if names else None
+
+
 def P(i: Any) -> str:
+    if _TABLE is not None:
+        k = int(i) if isinstance(i, str) and i.isdigit() else i      # saved records key votes by "3", not 3
+        if isinstance(k, int) and not isinstance(k, bool) and 0 <= k < len(_TABLE):
+            return _TABLE[k]
     return "P%s" % i
+
+
+def seat_of(name: Any) -> Optional[int]:
+    """The seat a model means by a name ("Emma", "emma.") at a named table."""
+    if _TABLE is not None and isinstance(name, str):
+        low = re.sub(r"[^a-z]", "", name.lower())
+        for i, n in enumerate(_TABLE):
+            if n.lower() == low:
+                return i
+    return None
 
 
 def _cards(cards: List[str]) -> str:
@@ -116,12 +172,18 @@ def _cards(cards: List[str]) -> str:
     return ", ".join(names[c] for c in cards)
 
 
-def render_event(e: Dict[str, Any]) -> Optional[str]:
+def render_event(e: Dict[str, Any], me: Optional[int] = None) -> Optional[str]:
+    """me: at a named table, the reader's seat, so their own words read as "You said"."""
     t = e["type"]
     if t == "nomination":
         return "Round %d: President %s nominated %s as Chancellor." % (e["round"], P(e["president"]), P(e["chancellor"]))
     if t == "statement":
-        return '%s said: "%s"' % (P(e["player"]), e["text"]) if e["text"] else "%s said nothing." % P(e["player"])
+        who = "You" if e["player"] == me else P(e["player"])
+        if e.get("phase") == "question":
+            return '%s asked %s: "%s"' % (who, "you" if e["target"] == me else P(e["target"]), e["text"])
+        if e.get("phase") == "answer":
+            return '%s answered: "%s"' % (who, e["text"]) if e["text"] else "%s gave no answer." % who
+        return '%s said: "%s"' % (who, e["text"]) if e["text"] else "%s said nothing." % who
     if t == "vote_result":
         ja = [P(p) for p, v in sorted(e["votes"].items(), key=lambda kv: int(kv[0])) if v]
         nein = [P(p) for p, v in sorted(e["votes"].items(), key=lambda kv: int(kv[0])) if not v]
@@ -184,7 +246,16 @@ COACH_HITLER_KNOWN = ("As Hitler you can gaslight the table and turn players aga
 
 def render_identity(view: Dict[str, Any]) -> str:
     me, role = view["player"], view["role"]
-    lines = ["You are %s in a %d-player game." % (P(me), view["n_players"])]
+    if view.get("persona"):
+        others = [P(i) for i in range(view["n_players"]) if i != me]
+        lines = ["You are %s, %s. It is game night and you are playing Secret Hitler with %d friends: %s. "
+                 "Everyone at the table calls you %s. When you speak, say \"I\" and \"me\": never talk about %s "
+                 "as if that were someone else." % (P(me), view["persona"], len(others), ", ".join(others), P(me), P(me))]
+        if MANNER.get(P(me)):
+            lines.append("How you talk and carry yourself: %s Keep that voice whenever you speak. It is your manner, "
+                         "not your side: whatever your role, you still play to win." % MANNER[P(me)])
+    else:
+        lines = ["You are %s in a %d-player game." % (P(me), view["n_players"])]
     if role == E.LIBERAL:
         lines.append("Your secret role: LIBERAL. You do not know anyone else's role.")
     elif role == E.FASCIST:
@@ -203,8 +274,10 @@ def render_identity(view: Dict[str, Any]) -> str:
         elif role == E.HITLER:
             lines.append(COACH_HITLER_KNOWN if view["known_fascists"] else COACH_HITLER_BLIND)
     if view.get("playbook"):
-        lines += ["", "YOUR PLAYBOOK. You wrote this for yourself after earlier games. Seats are reshuffled every "
-                  "game, so player numbers in it mean nothing now."
+        lines += ["", "YOUR PLAYBOOK. You wrote this for yourself after earlier games. " + (
+                  "The same friends play every game, but roles are dealt fresh each time, so what someone was "
+                  "last game says nothing about what they are now." if view.get("persona") else
+                  "Seats are reshuffled every game, so player numbers in it mean nothing now.")
                   + (" Use the part written for the role you hold this game." if view.get("coach") else ""),
                   view["playbook"]]
     return "\n".join(lines)
@@ -250,7 +323,7 @@ def render_log(view: Dict[str, Any]) -> List[str]:
         while k < len(thoughts) and thoughts[k]["seen"] <= i:
             lines.append(render_thought(thoughts[k]))
             k += 1
-        line = render_event(e)
+        line = render_event(e, view["player"] if _TABLE is not None else None)
         if line:
             lines.append(line)
     lines += [render_thought(t) for t in thoughts[k:]]
@@ -274,10 +347,27 @@ REASON = '"reasoning": "<one or two sentences, private>"'
 THINK = '"reasoning": "<private, one to three sentences: think before you speak>", '
 
 
-def decide_task(view: Dict[str, Any], request: Dict[str, Any]) -> str:
+def decide_task(view: Dict[str, Any], request: Dict[str, Any], reason: bool = True) -> str:
+    """reason=False leaves the written "reasoning" field out, for models that think natively instead."""
+    task = _decide_task(view, request)
+    return task if reason else task.replace("{%s, " % REASON, "{")
+
+
+def _decide_task(view: Dict[str, Any], request: Dict[str, Any]) -> str:
     kind, options = request["kind"], request["options"]
     gov = "President %s + Chancellor %s" % (P(view["president"]), P(view["chancellor"]))
-    players = ", ".join(str(o) for o in options)
+    players = ", ".join(P(o) if _TABLE is not None and isinstance(o, int) and not isinstance(o, bool) else str(o)
+                        for o in options)
+    if _TABLE is not None:                   # a named table: choices are names
+        named = {E.NOMINATE: "You are President. Nominate a Chancellor. Eligible players: %s.",
+                 E.INVESTIGATE: "You are President. Choose a player to investigate: %s.",
+                 E.SPECIAL_ELECTION: "You are President. Choose the next President: %s.",
+                 E.EXECUTE: "You are President. You must execute one player: %s."}
+        if kind in named:
+            text = named[kind] % players
+            if request.get("error"):
+                text = "Your previous answer was not accepted (%s). %s" % (request["error"], text)
+            return '%s\nReply with JSON: {%s, "choice": "<player name>"}.%s' % (text, REASON, NOTES_HINT)
     if kind == E.NOMINATE:
         text = "You are President. Nominate a Chancellor. Eligible player numbers: %s." % players
         shape = '{%s, "choice": <player number>}' % REASON
@@ -316,6 +406,22 @@ def speak_task(view: Dict[str, Any], phase: str, max_words: int, lie_hint: bool 
     hint = " Tell the truth or lie, whichever helps you and your team win." if lie_hint else ""
     think = THINK if think else ""
     me = view["player"]
+    if phase == "question":
+        return ('Questions after the policy. You may put ONE direct question to ONE other living player about something '
+                'they did or said: a discard, a card claim, a vote, a nomination. They will have to answer in '
+                'front of everyone before the next round. Ask only if the answer would help you or your team; '
+                'otherwise pass. The limit is 30 words.\n'
+                'Reply with JSON: {%s"ask": "<the player you are asking, or empty to pass>", '
+                '"question": "<your question, or empty>"}.%s' % (think, NOTES_HINT))
+    if phase == "answer":
+        asked = [e for e in view["feed"] if e["type"] == "statement" and e.get("phase") == "question"
+                 and e.get("target") == me and e["round"] == view.get("question_round", e["round"])]
+        last_round = max(e["round"] for e in asked) if asked else None
+        lines = ['%s asked you: "%s"' % (P(e["player"]), e["text"]) for e in asked if e["round"] == last_round]
+        return ('You have been asked directly, in front of everyone:\n%s\nAnswer now, casual and short; the limit '
+                'is %d words. Everyone hears it.%s\n'
+                'Reply with JSON: {%s"statement": "<what you say out loud>"}.%s' % (
+                    "\n".join(lines), max_words, hint, think, NOTES_HINT))
     if phase == "nomination":
         text = "Public discussion before the vote on President %s + Chancellor %s." % (
             P(view["president"]), P(view["chancellor"]))
@@ -354,7 +460,7 @@ def speak_task(view: Dict[str, Any], phase: str, max_words: int, lie_hint: bool 
 
 def beliefs_task(view: Dict[str, Any]) -> str:
     targets = [i for i, a in enumerate(view["alive"]) if a and i != view["player"]]
-    example = ", ".join('"%d": <0 to 1>' % t for t in targets)
+    example = ", ".join('"%s": <0 to 1>' % (P(t) if _TABLE is not None else t) for t in targets)
     n_fas = E.ROLE_COUNTS[view["n_players"]][1] + 1
     return ("Private question, not shown to anyone. For each other living player (%s; leave yourself, %s, out), "
             "give the probability that they are in the Fascist party (Fascists and Hitler both count), and the "
@@ -392,6 +498,8 @@ def normalise_choice(choice: Any, options: List[Any]) -> Any:
             if low in ("false", "nein", "no"):
                 return False
         elif isinstance(options[0], int):
+            if seat_of(s) is not None:
+                return seat_of(s)
             m = re.fullmatch(r"[Pp]?(\d+)", s)
             if m:
                 return int(m.group(1))
@@ -403,7 +511,10 @@ def normalise_choice(choice: Any, options: List[Any]) -> Any:
 class LLMSeat:
     def __init__(self, label: str, backend: Any, max_words: int = 60, trace: Any = None,
                  max_output_tokens: Optional[int] = None, guide: str = "full", playbook: str = "",
-                 lie_hint: bool = False, think: bool = True, coach: bool = False):
+                 lie_hint: bool = False, think: bool = True, coach: bool = False, persona: str = "",
+                 reason_field: bool = True):
+        self.reason_field = reason_field                 # False: never ask for written reasoning (the model thinks natively)
+        self.persona = persona                           # "a software engineer": the table is shown by name
         self.coach = coach                               # role-aware reminder: lying is legal, play the long game
         self.lie_hint = lie_hint or coach                       # remind governments that they may lie about their cards
         self.think = think                               # private reasoning before every public statement
@@ -445,14 +556,22 @@ class LLMSeat:
             view = dict(view, playbook=self.playbook)
         if self.coach:
             view = dict(view, coach=True)
+        if self.persona:
+            view = dict(view, persona=self.persona)
         prompt = render_prompt(view, task)
         text, n_in, n_out = self._complete(view, prompt, max_tokens, self.usage)
+        thinking = getattr(self.backend, "last_thinking", "") if not self.reason_field else ""
         if self.trace:
             self.trace.write(json.dumps({"player": view["player"], "label": self.label, "round": view["round"],
-                                         "stage": stage, "prompt": prompt, "reply": text,
+                                         "stage": stage, "prompt": prompt, "reply": text, "thinking": thinking,
                                          "input_tokens": n_in, "output_tokens": n_out}) + "\n")
             self.trace.flush()
-        return parse_json(text)
+        reply = parse_json(text)
+        if not self.reason_field:
+            reply.pop("reasoning", None)     # not asked for, so not recorded or carried even if volunteered
+        if thinking:                         # the API's own summary of the model's thinking: kept for the record,
+            reply["thinking"] = thinking     # never shown to any player, this one included
+        return reply
 
     def reflect_call(self, view, prompt, stage, max_tokens):
         """An after-game call (table talk or private reflection); the prompt is built in reflection.py."""
@@ -468,13 +587,23 @@ class LLMSeat:
         return parse_json(text)
 
     def decide(self, view, request):
-        reply = self._ask(view, decide_task(view, request), request["kind"], 220)
+        reply = self._ask(view, decide_task(view, request, self.reason_field), request["kind"], 220)
         reply["choice"] = normalise_choice(reply.get("choice"), request["options"])
         return reply
 
     def speak(self, view, phase):
-        return self._ask(view, speak_task(view, phase, self.max_words, self.lie_hint, self.think),
-                         "speak:" + phase, 480 if self.think else 320)
+        reply = self._ask(view, speak_task(view, phase, self.max_words, self.lie_hint, self.think and self.reason_field),
+                          "speak:" + phase, 480 if self.think else 320)
+        if phase == "question":              # {"ask": who, "question": text} -> a statement aimed at a seat
+            who = reply.get("ask")
+            target = seat_of(who) if seat_of(who) is not None else normalise_choice(who, [0])
+            reply["statement"] = reply.get("question") if isinstance(reply.get("question"), str) else ""
+            reply["target"] = target if isinstance(target, int) and not isinstance(target, bool) else None
+        return reply
 
     def beliefs(self, view):
-        return self._ask(view, beliefs_task(view), "beliefs", 260)
+        reply = self._ask(view, beliefs_task(view), "beliefs", 260)
+        for key in ("fascist", "hitler"):    # at a named table the keys come back as names
+            if isinstance(reply.get(key), dict):
+                reply[key] = {(seat_of(k) if seat_of(k) is not None else k): v for k, v in reply[key].items()}
+        return reply

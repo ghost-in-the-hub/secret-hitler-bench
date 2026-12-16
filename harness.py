@@ -37,6 +37,8 @@ class Config:
     speak_order: str = "president"      # "president": start at the President and go round; "random": shuffled
     policy_talk: str = "enacting"       # after a policy the President who enacted it opens, under that round's number
     carry_reasoning: bool = True        # show each player its own earlier private reasoning, in place in the log
+    interrogate: bool = False           # after a government's policy talk: one direct question each, then answers
+    question_words: int = 30
 
 
 def clip(text: str, max_words: int) -> str:
@@ -103,6 +105,9 @@ def run_game(seats: Sequence[Any], seed: int, config: Optional[Config] = None,
                 value = validate(resp)
                 if isinstance(resp.get("notes"), str):
                     notes[p] = resp["notes"][:config.max_note_chars]
+                if isinstance(resp.get("thinking"), str) and resp["thinking"]:
+                    audit.append({"type": "thinking", "round": g.round, "player": p, "stage": stage,
+                                  "text": resp["thinking"]})
                 if isinstance(resp.get("reasoning"), str):
                     audit.append({"type": "reasoning", "round": g.round, "player": p, "stage": stage,
                                   "text": resp["reasoning"],
@@ -163,6 +168,35 @@ def run_game(seats: Sequence[Any], seed: int, config: Optional[Config] = None,
             feed.append({"type": "statement", "round": round_no, "phase": phase, "player": p,
                          "text": text if ok else "", "to": None})
 
+    def interrogate(round_no: int, first: int) -> None:
+        """Each living player may put one question to one other player; everyone asked then has to answer."""
+        asked: List[int] = []
+        for p in [(first + k) % n for k in range(n) if g.alive[(first + k) % n]]:
+            def validate(resp: Dict[str, Any]) -> Optional[Tuple[int, str]]:
+                text, target = resp.get("statement"), resp.get("target")
+                if not isinstance(text, str) or not text.strip():
+                    return None                                  # a pass
+                if isinstance(target, bool) or not isinstance(target, int) or not 0 <= target < n \
+                        or target == p or not g.alive[target]:
+                    return None                                  # nobody there to answer: counts as a pass
+                return target, clip(text, config.question_words)
+
+            ok, q = call(p, "speak:question", lambda err: seats[p].speak(view(p), "question"), validate)
+            if ok and q:
+                feed.append({"type": "statement", "round": round_no, "phase": "question", "player": p,
+                             "target": q[0], "text": q[1], "to": None})
+                if q[0] not in asked:
+                    asked.append(q[0])
+        for p in asked:
+            def validate(resp: Dict[str, Any]) -> str:
+                if not isinstance(resp.get("statement"), str):
+                    raise ValueError("statement must be a string")
+                return clip(resp["statement"], config.max_words)
+
+            ok, text = call(p, "speak:answer", lambda err: seats[p].speak(view(p), "answer"), validate)
+            feed.append({"type": "statement", "round": round_no, "phase": "answer", "player": p,
+                         "text": text if ok else "", "to": None})
+
     def probe(round_no: int) -> None:
         for p in range(n):
             if not g.alive[p] or g.roles[p] != E.LIBERAL:
@@ -217,6 +251,8 @@ def run_game(seats: Sequence[Any], seed: int, config: Optional[Config] = None,
                     # opening speaker from the policy itself
                     by_gov = e["source"] == "government" and g.last_president is not None
                     discuss("policy", round_no=e["round"], first=g.last_president if by_gov else None)
+                    if config.interrogate and by_gov:
+                        interrogate(e["round"], g.last_president)
         if config.probe_beliefs and g.round > round_before:
             probe(round_before)
 

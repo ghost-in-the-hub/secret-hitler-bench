@@ -458,8 +458,8 @@ def test_strategy_trace_follows_a_rule_from_reflection_into_later_games():
     a.cost = b.cost = lambda: 0.0
     folder, mem = tempfile.mkdtemp(), tempfile.mkdtemp()
     try:
-        recs = run_teams.play("claude:fake-a", "openai:fake-b", 4, 7, 5, folder, guide="none", sides="alternate",
-                              memory=mem, backends={"claude:fake-a": a, "openai:fake-b": b})
+        recs = run_teams.play("openai:fake-a", "openai:fake-b", 4, 7, 5, folder, guide="none", sides="alternate",
+                              memory=mem, backends={"openai:fake-a": a, "openai:fake-b": b})
     finally:
         shutil.rmtree(folder)
         shutil.rmtree(mem)
@@ -647,6 +647,86 @@ def test_metrics_rank_the_bots_in_the_right_order():
     assert bs["heuristic"]["fascist_skill"] > 0
     assert abs(bs["random"]["fascist_skill"]) < 0.05       # the random bot answers the base rate
     assert metrics.report(records, bootstrap=20)
+
+
+class NamedEcho(EchoBackend):
+    """EchoBackend for a named table: picks players by name and asks a question every chance it gets."""
+
+    def complete(self, system, user, max_tokens):
+        import re
+        task = user.split("YOUR TASK\n")[1]
+        shape = task.split("Reply with JSON")[1]
+        reply = None
+        if '"ask"' in shape:
+            friends = re.search(r"with \d+ friends: (.*?)\. Everyone", user).group(1).split(", ")
+            reply = {"reasoning": "poke", "ask": self.rng.choice(friends) + ".", "question": "Why did you do that?"}
+        elif '"<player name>"' in shape:
+            names = re.search(r": ([A-Za-z, ]+)\.\n", task).group(1).split(", ")
+            reply = {"reasoning": "why not", "choice": self.rng.choice(names).lower()}
+        elif '"fascist"' in shape:
+            keys = re.findall(r'"(\w+)": <0 to 1>', shape.split('"hitler"')[0])
+            reply = {"fascist": {k: 0.4 for k in keys}, "hitler": {k: 1 / len(keys) for k in keys}}
+        if reply is None:
+            return EchoBackend.complete(self, system, user, max_tokens)
+        self.prompts.append((system, user))
+        return json.dumps(reply), len(user) // 4, 30
+
+
+def test_named_table_personas_and_question_round():
+    import os, re, tempfile, run_teams, llm_seat
+    fake = NamedEcho()
+    fake.cost = lambda: 0.0
+    with tempfile.TemporaryDirectory() as folder:
+        recs = run_teams.play("openai:fake", "openai:fake", 2, 7, 3, folder, guide="none", coach=True, personas=True,
+                              interrogate=True, memory=os.path.join(folder, "mem"), backends={"openai:fake": fake})
+    assert llm_seat._TABLE is None                                   # names do not leak into the next game
+    names = {n for n, _, _ in llm_seat.PERSONAS}
+    for r in recs:
+        assert r["failures"] == 0 and r["fallbacks"] == 0, [a for a in r["audit"] if a["type"] == "failure"][:3]
+        assert r["prompt"]["protocol"] == 3 and set(r["names"]) <= names and len(set(r["names"])) == 7
+        assert sorted(r["agents"]) == sorted("openai-" + n for n in r["names"])   # an agent keeps its name
+        asked = [e for e in r["feed"] if e["type"] == "statement" and e["phase"] == "question"]
+        answered = [e for e in r["feed"] if e["type"] == "statement" and e["phase"] == "answer"]
+        assert asked and answered
+        for q in asked:                                              # every question is answered in the same round
+            assert q["target"] != q["player"]
+            assert any(a["player"] == q["target"] and a["round"] == q["round"] for a in answered)
+        assert any(a["type"] == "beliefs" for a in r["audit"])
+    game = [u for _, u in fake.prompts if "GAME LOG" in u]
+    assert all(re.match(r"You are (\w+), (an?|the) ", u) and "never talk about" in u for u in game)
+    assert not any(re.search(r"\bP\d\b", u.split("YOUR PRIVATE NOTES")[0].split("YOUR PLAYBOOK")[0]) for u in game)
+    me = lambda u: re.match(r"You are (\w+),", u).group(1)
+    assert all("How you talk and carry yourself: " + llm_seat.MANNER[re.match(r"You are (\w+),", u).group(1)] in u
+               for u in game)
+    assert any('You said: "' in u for u in game)
+    assert not any('%s said: "' % me(u) in u or "%s asked" % me(u) in u.split("YOUR TASK")[0] for u in game)
+    assert any(" asked you: " in u.split("YOUR TASK")[1] for u in game)
+    assert any("call it out by name" in u for _, u in fake.prompts)
+
+
+def test_claude_seats_are_never_asked_for_written_reasoning():
+    import tempfile, run_teams
+    a, b = EchoBackend(), EchoBackend()
+    a.cost = b.cost = lambda: 0.0
+    a.last_thinking = "weighing the vote"
+    with tempfile.TemporaryDirectory() as folder:
+        recs = run_teams.play("claude:fake-a", "openai:fake-b", 1, 7, 5, folder, guide="none", coach=True,
+                              backends={"claude:fake-a": a, "openai:fake-b": b})
+    assert a.prompts and not any('"reasoning"' in u or "Your own reasoning" in u for _, u in a.prompts)
+    assert any('"reasoning"' in u for _, u in b.prompts)
+    r = recs[0]
+    assert r["failures"] == 0
+    kinds = {(x["type"], r["labels"][x["player"]]) for x in r["audit"] if x["type"] in ("reasoning", "thinking")}
+    assert kinds == {("thinking", "fake-a"), ("reasoning", "fake-b")}     # the summary is recorded, never shown
+
+
+def test_older_protocols_keep_their_wording():
+    import llm_seat
+    v = {"player": 2, "president": 0, "chancellor": 1, "n_players": 7, "role": E.LIBERAL, "feed": [], "notes": ""}
+    assert "Eligible player numbers: 1, 3" in llm_seat.decide_task(v, {"kind": E.NOMINATE, "options": [1, 3]})
+    assert llm_seat.render_identity(v).startswith("You are P2 in a 7-player game.")
+    assert llm_seat.render_event({"type": "statement", "round": 1, "phase": "policy", "player": 2, "text": "hi"}) == 'P2 said: "hi"'
+    assert "by player number" in __import__("reflection").talk_task(v)
 
 
 if __name__ == "__main__":

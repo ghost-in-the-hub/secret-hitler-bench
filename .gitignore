@@ -35,3 +35,8 @@ memory/exp6-*/
 # local figures
 pixels/
 visuals/
+
+# experiment 7 check games: still running, not published yet
+runs/exp7-*/
+memory/exp7-*/
+prompts/7_protocol3_live_examples.md

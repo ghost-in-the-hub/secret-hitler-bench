@@ -220,3 +220,18 @@ GPT-5.6 Luna plays all seven seats. Six games per condition, the same six deals 
 Six games per condition is a small sample; treat every number here as a lead to check, not a result.
 
 **Protocol 2** (`run_teams.py` default; `--no-coach` gives protocol 1) adds three things. Every player is told that lying, bluffing and keeping secrets are allowed, expected and the point of the game. The card-claim turn ends with "Tell the truth or lie, whichever helps you and your team win." The playbook written after each game is organised as "If I am a Liberal / a Fascist / Hitler". Protocol 1 asked the President to "tell the table which three policies you drew" with no such line, and Fascist players read that as an instruction to report the true draw. Each game record stores `prompt.protocol`. The files in `prompts/` show protocol 1.
+
+## Protocol 3: names, manners and a question round
+
+Two more switches on `run_teams.py`, both off by default so the earlier experiments reproduce word for word:
+
+- `--personas`: every agent has a name, a job and a manner of speaking (see `PERSONAS` in `llm_seat.py`), and the table is shown by name instead of seat number. A player's own words appear in the log as "You said". With `--memory`, an agent keeps its name from game to game. This was added because agents shown as "P6" sometimes talked about P6 as if that were someone else (10 to 15% of statements named the speaker; 3% in the first named game).
+- `--interrogate`: after each government's policy talk, every living player may put one question to one other player, and anyone asked must answer in front of the table before the next round.
+
+Claude seats (`claude:<model>`) are never asked for a written "reasoning" field, because the Claude API declines such requests. They think natively; the API's own summary of that thinking is saved in the game record as `thinking` entries and is never shown to any player. As a result a Claude seat does not see its own earlier reasoning in its log, while other seats do.
+
+```
+.venv/bin/python run_teams.py --liberal openai:gpt-5.6-luna --fascist openai:gpt-5.6-luna --games 6 --seed 41 \
+    --guide none --personas --interrogate --memory memory/my-agents --out runs/my-run
+```
+

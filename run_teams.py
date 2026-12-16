@@ -34,6 +34,7 @@ import engine as E
 import metrics
 from harness import Config, run_game
 from llm_seat import GUIDES, LLMSeat
+import llm_seat
 from reflection import NAMES, Memory, reflect_on_game
 
 _made = {}
@@ -57,21 +58,21 @@ def spend() -> float:
     return sum(b.cost() for b in _made.values())
 
 
-def pools(liberal: str, fascist: str, players: int, memory: str) -> dict:
+def pools(liberal: str, fascist: str, players: int, memory: str, names=NAMES) -> dict:
     """{spec: [Memory, ...]}: a pool of agents per model, big enough to fill either side."""
     n_lib, n_fas = E.ROLE_COUNTS[players]
     size = players if liberal == fascist else max(n_lib, n_fas + 1)   # one model in every seat: everyone plays
     out = {}
     for k, spec in enumerate(dict.fromkeys([liberal, fascist])):
         provider = spec.partition(":")[0]
-        out[spec] = [Memory(memory, "%s-%s" % (provider, name)) for name in NAMES[k * size:(k + 1) * size]]
+        out[spec] = [Memory(memory, "%s-%s" % (provider, name)) for name in names[k * size:(k + 1) * size]]
     return out
 
 
 def play(liberal: str, fascist: str, games: int, players: int, seed: int, out: str, guide: str = "full",
          effort: str = "low", max_dollars: float = 2.0, backends=None, seating: str = "teams",
          start: int = 0, sides: str = "fixed", memory: str = None, think: bool = True, carry: bool = True,
-         coach: bool = False) -> list:
+         coach: bool = False, personas: bool = False, interrogate: bool = False) -> list:
     """backends: optional {spec: backend} for tests; otherwise built from the specs."""
     if memory and seating != "teams":
         raise SystemExit("--memory needs --seating teams")
@@ -101,7 +102,8 @@ def play(liberal: str, fascist: str, games: int, players: int, seed: int, out: s
             memories = [None] * players
             if memory:                         # re-read the files: each game starts from the latest playbooks
                 rng = random.Random(game_seed * 53 + 11)
-                for spec, pool in pools(liberal, fascist, players, memory).items():
+                people = [n for n, _, _ in llm_seat.PERSONAS] if personas else NAMES
+                for spec, pool in pools(liberal, fascist, players, memory, people).items():
                     seats_of = [p for p in range(players) if specs[p] == spec]
                     rng.shuffle(pool)
                     pool.sort(key=lambda m: m.games)             # the least-played agents sit down first
@@ -109,21 +111,39 @@ def play(liberal: str, fascist: str, games: int, players: int, seed: int, out: s
                     rng.shuffle(chosen)
                     for p, m in zip(seats_of, chosen):
                         memories[p] = m
+            table = None
+            if personas:                       # an agent with memory keeps its name; otherwise names are dealt to seats
+                by_low = {n.lower(): n for n, _, _ in llm_seat.PERSONAS}
+                if memory:
+                    table = [by_low[m.name.rpartition("-")[2].lower()] for m in memories]
+                else:
+                    table = [n for n, _, _ in llm_seat.PERSONAS[:players]]
+                    random.Random(game_seed * 59 + 13).shuffle(table)
             seats = [LLMSeat(s.partition(":")[2], backend(s, effort), trace=trace, guide=guide, think=think, coach=coach,
-                             playbook=memories[p].playbook if memories[p] else "") for p, s in enumerate(specs)]
+                             playbook=memories[p].playbook if memories[p] else "",
+                             persona=llm_seat.JOBS[table[p]] if table else "",
+                             # the Claude API declines requests for written reasoning; those seats think natively
+                             reason_field=not s.startswith("claude:")) for p, s in enumerate(specs)]
             started = time.time()
-            record = run_game(seats, game_seed, Config(carry_reasoning=carry), game_id="g%05d" % i)
+            llm_seat.set_table(table)          # the whole game and its retro are rendered with these names
+            record = run_game(seats, game_seed, Config(carry_reasoning=carry, interrogate=interrogate),
+                              game_id="g%05d" % i)
             assert record["roles"] == roles
+            record["names"] = table
+            record["personas"] = [{"name": nm, "job": llm_seat.JOBS[nm], "manner": llm_seat.MANNER[nm]}
+                                  for nm in table] if table else None
             record["seating"] = seating
             record["teams"] = {"liberal": lib, "fascist": fas} if seating == "teams" else None
             record["prompt"] = {"guide": guide, "style": "casual", "memory": bool(memory), "reasoning": think,
-                                "carry_reasoning": carry, "coach": coach, "protocol": 2 if coach else 1}
+                                "carry_reasoning": carry, "coach": coach, "personas": personas, "interrogate": interrogate,
+                                "protocol": 3 if coach and personas and interrogate else 2 if coach else 1}
             if memory:
                 record["agents"] = [m.name for m in memories]
                 record["games_before"] = [m.games for m in memories]
                 record["playbooks_before"] = [m.playbook for m in memories]   # what each agent was shown this game
                 record["reflection"] = reflect_on_game(record, seats, memories)
                 record["reflection"]["usage"] = [getattr(s, "after", None) for s in seats]
+            llm_seat.set_table(None)
             gf.write(json.dumps(record) + "\n")
             gf.flush()
             records.append(record)
@@ -153,11 +173,15 @@ if __name__ == "__main__":
     ap.add_argument("--no-carry", action="store_true", help="do not show a player its own earlier reasoning")
     ap.add_argument("--no-coach", action="store_true",
                     help="protocol v1: leave out the 'tell the truth or lie, whatever helps your team win' lines")
+    ap.add_argument("--personas", action="store_true",
+                    help="protocol v3: every agent has a name and a short persona; the table is shown by name")
+    ap.add_argument("--interrogate", action="store_true",
+                    help="protocol v3: after each government's policy talk, one direct question each, then answers")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     recs = play(a.liberal, a.fascist, a.games, a.players, a.seed, a.out, a.guide, a.effort, a.max_dollars,
                 seating=a.seating, start=a.start, sides=a.sides, memory=a.memory, think=not a.no_reasoning,
-                carry=not a.no_carry, coach=not a.no_coach)
+                carry=not a.no_carry, coach=not a.no_coach, personas=a.personas, interrogate=a.interrogate)
     for spec, b in _made.items():
         print("%s tokens: %s; refusals: %d; cost: $%.3f" % (spec, b.tokens, b.refusals, b.cost()))
     print()
