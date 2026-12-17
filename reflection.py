@@ -151,7 +151,8 @@ def _prompt(view: Dict[str, Any], revealed: str, talk: List[Dict[str, Any]], tas
         render_identity(view), "",
         "GAME LOG", "\n".join(log), "",
         "CURRENT STATE", revealed, "",                 # same heading as in-game prompts, so the log stays cached
-        "YOUR PRIVATE NOTES AT THE END", view["notes"] or "(empty)", "",
+        "YOUR PRIVATE NOTEBOOK AT THE END" if llm_seat._NOTEBOOK else "YOUR PRIVATE NOTES AT THE END",
+        view["notes"] or "(empty)", "",
         "TABLE TALK AFTER THE GAME", "\n".join(said) if said else "(nobody has spoken yet)", "",
         "YOUR TASK", task,
     ])

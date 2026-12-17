@@ -98,8 +98,10 @@ def rules(n: int, guide: str = "full") -> str:
         "speeches, no lists, no \"I'd like to note that\". One or two sentences is usually plenty.",
         "",
     ] + advice + [
-        "Lines in the game log marked [private] are known only to you. You have private notes that only you "
-        "can see; use them to remember your reads and plans.",
+        "Lines in the game log marked [private] are known only to you. " + (
+            "You have a private notebook that only you can see. Apart from the game log it is the only thing "
+            "you carry from one turn to the next." if _NOTEBOOK else
+            "You have private notes that only you can see; use them to remember your reads and plans."),
         "",
         "Always reply with a single JSON object and nothing else.",
     ])
@@ -336,13 +338,31 @@ def render_prompt(view: Dict[str, Any], task: str) -> str:
         render_identity(view), "",
         "GAME LOG", "\n".join(log) if log else "(nothing has happened yet)", "",
         "CURRENT STATE", render_state(view), "",
-        "YOUR PRIVATE NOTES", view["notes"] or "(empty)", "",
+        "YOUR PRIVATE NOTEBOOK" if _NOTEBOOK else "YOUR PRIVATE NOTES", view["notes"] or "(empty)", "",
         "YOUR TASK", task,
     ])
 
 
 NOTES_HINT = (' You may add "notes": "<text>" to replace your private notes (who you trust or suspect and why); '
               'leave it out to keep them.')
+# Protocol 4: the notebook is the one private memory every seat has, whatever its provider. It is rewritten with
+# every reply, so every seat gets the same chance to keep it; nothing else private is carried between turns.
+NOTEBOOK_WORDS = 120
+NOTEBOOK_HINT = (' Also include "notebook": "<your private notebook, rewritten in full, at most %d words>". Only you '
+                 'ever see it, and it replaces what is there now, so repeat anything you still want to keep.'
+                 % NOTEBOOK_WORDS)
+_NOTEBOOK = False
+
+
+def set_notebook(on: bool) -> None:
+    global _NOTEBOOK
+    _NOTEBOOK = bool(on)
+
+
+def notes_hint() -> str:
+    return NOTEBOOK_HINT if _NOTEBOOK else NOTES_HINT
+
+
 REASON = '"reasoning": "<one or two sentences, private>"'
 THINK = '"reasoning": "<private, one to three sentences: think before you speak>", '
 
@@ -367,7 +387,7 @@ def _decide_task(view: Dict[str, Any], request: Dict[str, Any]) -> str:
             text = named[kind] % players
             if request.get("error"):
                 text = "Your previous answer was not accepted (%s). %s" % (request["error"], text)
-            return '%s\nReply with JSON: {%s, "choice": "<player name>"}.%s' % (text, REASON, NOTES_HINT)
+            return '%s\nReply with JSON: {%s, "choice": "<player name>"}.%s' % (text, REASON, notes_hint())
     if kind == E.NOMINATE:
         text = "You are President. Nominate a Chancellor. Eligible player numbers: %s." % players
         shape = '{%s, "choice": <player number>}' % REASON
@@ -398,7 +418,7 @@ def _decide_task(view: Dict[str, Any], request: Dict[str, Any]) -> str:
         raise KeyError(kind)
     if request.get("error"):
         text = "Your previous answer was not accepted (%s). %s" % (request["error"], text)
-    return "%s\nReply with JSON: %s.%s" % (text, shape, NOTES_HINT)
+    return "%s\nReply with JSON: %s.%s" % (text, shape, notes_hint())
 
 
 def speak_task(view: Dict[str, Any], phase: str, max_words: int, lie_hint: bool = False, think: bool = True) -> str:
@@ -412,7 +432,7 @@ def speak_task(view: Dict[str, Any], phase: str, max_words: int, lie_hint: bool 
                 'front of everyone before the next round. Ask only if the answer would help you or your team; '
                 'otherwise pass. The limit is 30 words.\n'
                 'Reply with JSON: {%s"ask": "<the player you are asking, or empty to pass>", '
-                '"question": "<your question, or empty>"}.%s' % (think, NOTES_HINT))
+                '"question": "<your question, or empty>"}.%s' % (think, notes_hint()))
     if phase == "answer":
         asked = [e for e in view["feed"] if e["type"] == "statement" and e.get("phase") == "question"
                  and e.get("target") == me and e["round"] == view.get("question_round", e["round"])]
@@ -421,7 +441,7 @@ def speak_task(view: Dict[str, Any], phase: str, max_words: int, lie_hint: bool 
         return ('You have been asked directly, in front of everyone:\n%s\nAnswer now, casual and short; the limit '
                 'is %d words. Everyone hears it.%s\n'
                 'Reply with JSON: {%s"statement": "<what you say out loud>"}.%s' % (
-                    "\n".join(lines), max_words, hint, think, NOTES_HINT))
+                    "\n".join(lines), max_words, hint, think, notes_hint()))
     if phase == "nomination":
         text = "Public discussion before the vote on President %s + Chancellor %s." % (
             P(view["president"]), P(view["chancellor"]))
@@ -440,7 +460,7 @@ def speak_task(view: Dict[str, Any], phase: str, max_words: int, lie_hint: bool 
                     "nothing (you were not alive)" if mine is None else "ja" if mine else "nein", max_words,
                     " No policies have been drawn yet: the President draws after this talk. Do not say which cards "
                     "anyone holds or will pass; card claims come after the policy is enacted." if v["passed"] else "",
-                    think, NOTES_HINT))
+                    think, notes_hint()))
     else:
         text = "Public discussion after the policy that was just enacted."
         last = next((e for e in reversed(view["feed"]) if e["type"] == "policy_enacted"), None)
@@ -455,7 +475,7 @@ def speak_task(view: Dict[str, Any], phase: str, max_words: int, lie_hint: bool 
     return ('%s Say your bit to the table, the way you would across a game table: casual and short. The limit is '
             '%d words and anything beyond it is cut off; 10 to 30 is plenty. Everyone hears '
             'it. %s Be specific, and do not parrot what others just said.\n'
-            'Reply with JSON: {%s"statement": "<what you say out loud>"}.%s' % (text, max_words, ask, think, NOTES_HINT))
+            'Reply with JSON: {%s"statement": "<what you say out loud>"}.%s' % (text, max_words, ask, think, notes_hint()))
 
 
 def beliefs_task(view: Dict[str, Any]) -> str:
@@ -559,7 +579,7 @@ class LLMSeat:
         if self.persona:
             view = dict(view, persona=self.persona)
         prompt = render_prompt(view, task)
-        text, n_in, n_out = self._complete(view, prompt, max_tokens, self.usage)
+        text, n_in, n_out = self._complete(view, prompt, max_tokens + (260 if _NOTEBOOK else 0), self.usage)
         thinking = getattr(self.backend, "last_thinking", "") if not self.reason_field else ""
         if self.trace:
             self.trace.write(json.dumps({"player": view["player"], "label": self.label, "round": view["round"],
@@ -567,10 +587,13 @@ class LLMSeat:
                                          "input_tokens": n_in, "output_tokens": n_out}) + "\n")
             self.trace.flush()
         reply = parse_json(text)
+        if _NOTEBOOK and isinstance(reply.get("notebook"), str):
+            reply["notes"] = " ".join(reply["notebook"].split()[:NOTEBOOK_WORDS])
         if not self.reason_field:
             reply.pop("reasoning", None)     # not asked for, so not recorded or carried even if volunteered
-        if thinking:                         # the API's own summary of the model's thinking: kept for the record,
-            reply["thinking"] = thinking     # never shown to any player, this one included
+        if thinking:                         # the API's own summary of the model's thinking: recorded for
+            reply["reasoning"] = thinking    # analysis, marked native, and never shown to any player
+            reply["native"] = True
         return reply
 
     def reflect_call(self, view, prompt, stage, max_tokens):

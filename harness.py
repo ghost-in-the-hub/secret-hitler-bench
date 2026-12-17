@@ -88,7 +88,9 @@ def run_game(seats: Sequence[Any], seed: int, config: Optional[Config] = None,
         v["feed"] = [e for e in feed if e["to"] is None or p in e["to"]]
         v["notes"] = notes[p]
         if config.carry_reasoning:      # the player's own reasoning only; "seen" places it in the player's log
-            v["thoughts"] = [a for a in audit if a["type"] == "reasoning" and a["player"] == p]
+            # a thinking summary from the API is kept for the record but never fed back: the Claude API
+            # refuses prompts that carry them (122 refusals in one game when tried)
+            v["thoughts"] = [a for a in audit if a["type"] == "reasoning" and a["player"] == p and not a.get("native")]
         return v
 
     def call(p: int, stage: str, fn: Callable[[Optional[str]], Any],
@@ -105,12 +107,9 @@ def run_game(seats: Sequence[Any], seed: int, config: Optional[Config] = None,
                 value = validate(resp)
                 if isinstance(resp.get("notes"), str):
                     notes[p] = resp["notes"][:config.max_note_chars]
-                if isinstance(resp.get("thinking"), str) and resp["thinking"]:
-                    audit.append({"type": "thinking", "round": g.round, "player": p, "stage": stage,
-                                  "text": resp["thinking"]})
                 if isinstance(resp.get("reasoning"), str):
                     audit.append({"type": "reasoning", "round": g.round, "player": p, "stage": stage,
-                                  "text": resp["reasoning"],
+                                  "text": resp["reasoning"], "native": bool(resp.get("native")),
                                   "seen": sum(1 for e in feed if e["to"] is None or p in e["to"])})
                 return True, value
             except SeatBudgetExceeded as exc:

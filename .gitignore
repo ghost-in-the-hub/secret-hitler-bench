@@ -40,3 +40,7 @@ visuals/
 runs/exp7-*/
 memory/exp7-*/
 prompts/7_protocol3_live_examples.md
+
+# shared-setup pilots and the admission replay: published copies are in exp_output/
+runs/exp8-*/
+runs/why_admit/

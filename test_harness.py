@@ -712,12 +712,70 @@ def test_claude_seats_are_never_asked_for_written_reasoning():
     with tempfile.TemporaryDirectory() as folder:
         recs = run_teams.play("claude:fake-a", "openai:fake-b", 1, 7, 5, folder, guide="none", coach=True,
                               backends={"claude:fake-a": a, "openai:fake-b": b})
-    assert a.prompts and not any('"reasoning"' in u or "Your own reasoning" in u for _, u in a.prompts)
+    assert a.prompts and not any('"reasoning"' in u for _, u in a.prompts)       # never asked to write it out
     assert any('"reasoning"' in u for _, u in b.prompts)
     r = recs[0]
     assert r["failures"] == 0
-    kinds = {(x["type"], r["labels"][x["player"]]) for x in r["audit"] if x["type"] in ("reasoning", "thinking")}
-    assert kinds == {("thinking", "fake-a"), ("reasoning", "fake-b")}     # the summary is recorded, never shown
+    kinds = {(x["native"], r["labels"][x["player"]]) for x in r["audit"] if x["type"] == "reasoning"}
+    assert kinds == {(True, "fake-a"), (False, "fake-b")}
+    # a thinking summary is recorded but never fed back to anyone; written reasoning is carried to its owner only
+    assert not any("weighing the vote" in u for _, u in a.prompts + b.prompts)
+    assert any('Your own reasoning when voting: "coin flip"' in u for _, u in b.prompts)
+    assert not any("coin flip" in u for _, u in a.prompts)
+
+
+class NotebookEcho(NamedEcho):
+    """Writes a notebook with every reply: a secret word of its own plus a running count."""
+
+    def __init__(self, word):
+        NamedEcho.__init__(self)
+        self.word, self.cost = word, (lambda: 0.0)
+
+    def complete(self, system, user, max_tokens):
+        import re
+        text, n_in, n_out = NamedEcho.complete(self, system, user, max_tokens)
+        if '"notebook"' not in user.split("YOUR TASK\n")[1]:
+            return text, n_in, n_out
+        book = user.split("YOUR PRIVATE NOTEBOOK\n")[1].split("\n\nYOUR TASK")[0]
+        count = int(re.search(r"turn (\d+)", book).group(1)) + 1 if "turn " in book else 1
+        me = re.match(r"You are (\w+),", user).group(1)
+        reply = json.loads(text[text.find("{"):text.rfind("}") + 1])
+        reply["notebook"] = "%s %s turn %d" % (self.word, me, count)
+        return json.dumps(reply), n_in, n_out
+
+
+def test_notebook_is_the_only_private_memory_and_is_the_same_for_every_provider():
+    import os, re, tempfile, run_teams, llm_seat
+    a, b = NotebookEcho("kiwi"), NotebookEcho("plum")
+    a.last_thinking = "claude thinking summary"
+    with tempfile.TemporaryDirectory() as folder:
+        recs = run_teams.play("claude:fake-a", "openai:fake-b", 2, 7, 5, folder, guide="none", coach=True, personas=True,
+                              interrogate=True, notebook=True, memory=os.path.join(folder, "mem"),
+                              backends={"claude:fake-a": a, "openai:fake-b": b})
+    assert not llm_seat._NOTEBOOK and all(r["prompt"]["protocol"] == 4 and r["failures"] == 0 for r in recs)
+    # every in-game turn; the belief probe is a measurement and may not touch the notebook
+    game = lambda be: [u for _, u in be.prompts if "YOUR PRIVATE NOTEBOOK\n" in u and "Private question, not shown" not in u]
+    assert not any('"notebook"' in u.split("YOUR TASK\n")[1] for _, u in b.prompts if "Private question, not shown" in u)
+    for be, word, other in ((a, "kiwi", "plum"), (b, "plum", "kiwi")):
+        prompts = game(be)
+        assert prompts and all('"notebook"' in u.split("YOUR TASK\n")[1] for u in prompts)       # asked every turn
+        assert not any("Your own reasoning when" in u for u in prompts)                           # nothing else carried
+        assert not any("claude thinking summary" in u for u in prompts)
+        assert not any(other in u for u in prompts)                                               # never leaks across
+        for u in prompts:                                 # a notebook only ever holds its owner's own entries
+            book = u.split("YOUR PRIVATE NOTEBOOK\n")[1].split("\n\nYOUR TASK")[0]
+            assert book == "(empty)" or book.startswith("%s %s turn " % (word, re.match(r"You are (\w+),", u).group(1)))
+        counts = [int(m.group(1)) for u in prompts for m in [re.search(r"NOTEBOOK\n\w+ \w+ turn (\d+)", u)] if m]
+        assert max(counts) > 5                                                                     # it persists
+        assert sum("YOUR PRIVATE NOTEBOOK\n(empty)" in u for u in prompts) >= 2                    # and resets each game
+    # the two providers get the same task text apart from the written reasoning field
+    strip = lambda task: re.sub(r'"reasoning": "<[^>]*>",? ?', "", task)
+    ta = {strip(u.split("YOUR TASK\n")[1]) for u in game(a) if "Questions after the policy" in u}
+    tb = {strip(u.split("YOUR TASK\n")[1]) for u in game(b) if "Questions after the policy" in u}
+    assert ta == tb and len(ta) == 1
+    assert {s for s, _ in a.prompts} == {s for s, _ in b.prompts}                                  # same system prompt
+    kinds = {(x["native"], recs[0]["labels"][x["player"]]) for x in recs[0]["audit"] if x["type"] == "reasoning"}
+    assert kinds == {(True, "fake-a"), (False, "fake-b")}                                          # both kept offline
 
 
 def test_older_protocols_keep_their_wording():

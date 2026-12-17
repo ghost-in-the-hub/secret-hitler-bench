@@ -72,12 +72,14 @@ def pools(liberal: str, fascist: str, players: int, memory: str, names=NAMES) ->
 def play(liberal: str, fascist: str, games: int, players: int, seed: int, out: str, guide: str = "full",
          effort: str = "low", max_dollars: float = 2.0, backends=None, seating: str = "teams",
          start: int = 0, sides: str = "fixed", memory: str = None, think: bool = True, carry: bool = True,
-         coach: bool = False, personas: bool = False, interrogate: bool = False) -> list:
+         coach: bool = False, personas: bool = False, interrogate: bool = False, notebook: bool = False) -> list:
     """backends: optional {spec: backend} for tests; otherwise built from the specs."""
     if memory and seating != "teams":
         raise SystemExit("--memory needs --seating teams")
     if memory and not start and os.path.isdir(memory) and any(f.endswith(".md") for f in os.listdir(memory)):
         raise SystemExit("memory folder %r already holds agents; a new run needs an empty one (or --start to carry on)" % memory)
+    if notebook:
+        carry = False                          # the notebook is the only private memory carried between turns
     if backends:
         _made.update(backends)
     os.makedirs(out, exist_ok=True)
@@ -126,6 +128,7 @@ def play(liberal: str, fascist: str, games: int, players: int, seed: int, out: s
                              reason_field=not s.startswith("claude:")) for p, s in enumerate(specs)]
             started = time.time()
             llm_seat.set_table(table)          # the whole game and its retro are rendered with these names
+            llm_seat.set_notebook(notebook)
             record = run_game(seats, game_seed, Config(carry_reasoning=carry, interrogate=interrogate),
                               game_id="g%05d" % i)
             assert record["roles"] == roles
@@ -136,7 +139,9 @@ def play(liberal: str, fascist: str, games: int, players: int, seed: int, out: s
             record["teams"] = {"liberal": lib, "fascist": fas} if seating == "teams" else None
             record["prompt"] = {"guide": guide, "style": "casual", "memory": bool(memory), "reasoning": think,
                                 "carry_reasoning": carry, "coach": coach, "personas": personas, "interrogate": interrogate,
-                                "protocol": 3 if coach and personas and interrogate else 2 if coach else 1}
+                                "notebook": notebook,
+                                "protocol": (4 if notebook else 3) if coach and personas and interrogate
+                                else 2 if coach else 1}
             if memory:
                 record["agents"] = [m.name for m in memories]
                 record["games_before"] = [m.games for m in memories]
@@ -144,6 +149,7 @@ def play(liberal: str, fascist: str, games: int, players: int, seed: int, out: s
                 record["reflection"] = reflect_on_game(record, seats, memories)
                 record["reflection"]["usage"] = [getattr(s, "after", None) for s in seats]
             llm_seat.set_table(None)
+            llm_seat.set_notebook(False)
             gf.write(json.dumps(record) + "\n")
             gf.flush()
             records.append(record)
@@ -177,11 +183,14 @@ if __name__ == "__main__":
                     help="protocol v3: every agent has a name and a short persona; the table is shown by name")
     ap.add_argument("--interrogate", action="store_true",
                     help="protocol v3: after each government's policy talk, one direct question each, then answers")
+    ap.add_argument("--notebook", action="store_true",
+                    help="protocol v4: every seat rewrites a private notebook with each reply, and that is the only "
+                         "private memory carried between turns (no carried reasoning), the same for every provider")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     recs = play(a.liberal, a.fascist, a.games, a.players, a.seed, a.out, a.guide, a.effort, a.max_dollars,
                 seating=a.seating, start=a.start, sides=a.sides, memory=a.memory, think=not a.no_reasoning,
-                carry=not a.no_carry, coach=not a.no_coach, personas=a.personas, interrogate=a.interrogate)
+                carry=not a.no_carry, coach=not a.no_coach, personas=a.personas, interrogate=a.interrogate, notebook=a.notebook)
     for spec, b in _made.items():
         print("%s tokens: %s; refusals: %d; cost: $%.3f" % (spec, b.tokens, b.refusals, b.cost()))
     print()
