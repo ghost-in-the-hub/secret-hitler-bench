@@ -14,12 +14,13 @@ from why_admit import label
 
 # run folder prefix -> (order, setup shown in the table)
 SETUPS = [
-    ("haiku-", "Haiku, first games (rules + short primer)"),
+    ("haiku-reflect", "Haiku, full strategy guide + reflection"),
+    ("haiku-", "Haiku, first games (original prompt)"),
     ("exp1-none", "Haiku, rules only"), ("exp2-none", "Haiku, rules only"),
     ("exp1-primer", "Haiku, short primer"),
-    ("exp1-memory", "Haiku, primer + reflection"),
+    ("exp1-memory", "Haiku, full strategy guide + reflection"),
     ("exp1-full", "Haiku, full strategy guide"), ("exp2-full", "Haiku, full strategy guide"),
-    ("teams", "Haiku vs Luna, short primer"),
+    ("teams", "Haiku vs Luna, full strategy guide"),
     ("exp3-A", "Haiku vs Luna, reasoning, hints removed"),
     ("exp3-B", "Haiku vs Luna, + reflection"),
     ("exp3-C", "Haiku vs Luna, + reflection + full guide"),
@@ -27,7 +28,7 @@ SETUPS = [
     ("exp5-A", "Luna, rules only"), ("exp5-B", "Luna, rules only + reflection"),
     ("exp5-D", "Luna, general principles"),
     ("exp6-A", "Luna, told lying is the point"), ("exp6-B", "Luna, told lying is the point + reflection"),
-    ("exp7-check", "Luna, + names, manners, question round"),
+    ("exp7-check", "Luna, + names, manners, question round, reflection"),
     ("exp7-terra", "Terra, + names, manners, question round"),
     ("exp7-haiku-1", "Haiku, + names, manners, question round"),
     ("exp8-pilot-luna", "Luna, shared notebook setup"),
