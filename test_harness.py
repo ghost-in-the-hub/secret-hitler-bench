@@ -449,6 +449,54 @@ def test_team_games_balance_sides_and_keep_a_memory_file_per_agent():
     assert "YOUR PLAYBOOK" in a.prompts[-1][1] and "STRATEGY GUIDE" not in a.prompts[-1][0]
 
 
+def test_models_can_trade_sides_and_keep_their_memory_and_frozen_playbooks_are_only_read():
+    import os, shutil, tempfile
+    import run_teams
+    a, b = EchoBackend(), EchoBackend()
+    a.cost = b.cost = lambda: 0.0
+    folder, mem, exam = tempfile.mkdtemp(), tempfile.mkdtemp(), tempfile.mkdtemp()
+    kw = dict(guide="none", memory=mem, backends={"claude:fake-a": a, "openai:fake-b": b})
+    try:
+        first = run_teams.play("claude:fake-a", "openai:fake-b", 2, 7, 5, folder, **kw)
+        files = sorted(os.listdir(mem))
+        more = run_teams.play("claude:fake-a", "openai:fake-b", 4, 7, 5, folder, start=2, swap_games={2, 3}, **kw)
+        assert sorted(os.listdir(mem)) == files, "trading sides must not create new agents"
+        before = {f: open(os.path.join(mem, f)).read() for f in files}
+        test = run_teams.play("claude:fake-a", "openai:fake-b", 2, 7, 77, exam, frozen=True, **kw)
+        assert before == {f: open(os.path.join(mem, f)).read() for f in files}, "a frozen run writes nothing"
+        saved = [json.loads(l) for l in open(os.path.join(folder, "games.jsonl"))]
+    finally:
+        for d in (folder, mem, exam):
+            shutil.rmtree(d)
+    assert len(saved) == 4 and [r["teams"]["liberal"] for r in saved] == ["claude:fake-a"] * 2 + ["openai:fake-b"] * 2
+    for r in first + more:                                 # an agent's file name always carries its own model
+        for label, agent in zip(r["labels"], r["agents"]):
+            assert agent.startswith("claude-") == (label == "fake-a")
+    assert all(r["roles"][p] == "liberal" for r in more for p in range(7) if r["labels"][p] == "fake-b")
+    for r in test:
+        assert "reflection" not in r and r["prompt"]["frozen"] and r["prompt"]["memory"]
+        assert all(r["playbooks_before"]) and len(r["agents"]) == 7
+
+
+def test_exam_puts_a_playbook_exactly_where_a_game_would_and_reads_playbook_lines():
+    import exam, learning, llm_seat
+    view = {"player": 2, "n_players": 7, "role": "fascist", "known_fascists": [], "known_hitler": 4, "coach": True}
+    page = lambda v: llm_seat.render_identity(v) + "\n\nGAME LOG\n(nothing has happened yet)\n\nYOUR TASK\nTASK"
+    bare = page(view)
+    full = page(dict(view, playbook="If I am a Fascist: rule one."))
+    other = page(dict(view, playbook="An older playbook."))
+    assert "YOUR PLAYBOOK" in full and "YOUR PLAYBOOK" not in bare
+    assert exam.with_playbook(bare, "If I am a Fascist: rule one.") == full
+    assert exam.with_playbook(other, "If I am a Fascist: rule one.") == full, "an older playbook is replaced"
+    assert exam.with_playbook(full, "") == bare
+    codes = lambda s: {c for c, _ in learning.code_playbook(s)}
+    assert codes("From FLF, usually pass FL rather than burning the Liberal card.") == {"pass the Liberal on"}
+    assert "lie about the hand" in codes("If I bin a Liberal, claim I drew three Fascists.")
+    assert "lie about the hand" in codes("Never admit binning a Liberal.")
+    assert "a discarded Liberal is evidence" in codes("A President who discarded a Liberal is my top suspect.")
+    assert codes("Vote nein on untested pairs after three Fascist policies.") == set()
+
+
 def test_strategy_trace_follows_a_rule_from_reflection_into_later_games():
     import shutil
     import tempfile

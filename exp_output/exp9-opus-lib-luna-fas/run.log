@@ -1,0 +1,22 @@
+game 0 [Liberals: claude-opus-5-5]: fascist won (hitler_elected_chancellor) in 4 rounds; 0 failed calls, 0 fallback moves, 621 s, $2.052 so far
+game 1 [Liberals: claude-opus-5-5]: liberal won (hitler_executed) in 10 rounds; 1 failed calls, 0 fallback moves, 1789 s, $8.801 so far
+game 2 [Liberals: claude-opus-5-5]: liberal won (five_liberal_policies) in 7 rounds; 1 failed calls, 0 fallback moves, 13300 s, $13.268 so far
+claude:claude-opus-5-5 tokens: {'input': 451033, 'cache_write': 1169759, 'cache_read': 5699451, 'output': 208828}; refusals: 2; cost: $12.969
+openai:gpt-5.6-luna tokens: {'input': 225325, 'cache_write': 249144, 'cache_read': 2260043, 'output': 121383}; refusals: 0; cost: $0.298
+
+3 games, 7 players, 7.0 rounds on average
+liberals won 2 (67%); endings: five_liberal_policies 1, hitler_elected_chancellor 1, hitler_executed 1
+failed seat calls: 2; fallback moves: 0; games with a seat out of budget: 0
+
+Win rate and rating by side (Elo points, 95% bootstrap interval, 3 games)
+model            liberal win   liberal rating         fascist win   fascist rating
+claude-opus-5-5   67% of 12       +0 [   +0,    +0]   nan% of 0        +0 [   +0,    +0]
+gpt-5.6-luna     nan% of 0        -0 [   -0,    -0]    33% of 9        -0 [   -0,    -0]
+
+Liberal voting accuracy (votes on governments the voter is not in)
+model            accuracy   votes
+claude-opus-5-5   48.1%       54
+
+Liberal belief probes (Brier: lower is better; skill above 0 beats the base rate)
+model            probes   P(fascist) Brier  skill  logloss   P(Hitler) Brier  skill  logloss
+claude-opus-5-5      72              0.173  +0.31    0.523             0.133  +0.06    0.423

@@ -72,11 +72,17 @@ def pools(liberal: str, fascist: str, players: int, memory: str, names=NAMES) ->
 def play(liberal: str, fascist: str, games: int, players: int, seed: int, out: str, guide: str = "full",
          effort: str = "low", max_dollars: float = 2.0, backends=None, seating: str = "teams",
          start: int = 0, sides: str = "fixed", memory: str = None, think: bool = True, carry: bool = True,
-         coach: bool = False, personas: bool = False, interrogate: bool = False, notebook: bool = False) -> list:
-    """backends: optional {spec: backend} for tests; otherwise built from the specs."""
+         coach: bool = False, personas: bool = False, interrogate: bool = False, notebook: bool = False,
+         swap_games=None, frozen: bool = False) -> list:
+    """backends: optional {spec: backend} for tests; otherwise built from the specs.
+    swap_games: game numbers in which the two models trade sides (overrides `sides`); each agent keeps its
+    model and its memory file whichever side it is on.
+    frozen: agents read their playbooks from `memory` but nothing is reflected on or written: an exam."""
     if memory and seating != "teams":
         raise SystemExit("--memory needs --seating teams")
-    if memory and not start and os.path.isdir(memory) and any(f.endswith(".md") for f in os.listdir(memory)):
+    if frozen and not memory:
+        raise SystemExit("--frozen needs --memory: the folder of playbooks to read")
+    if memory and not start and not frozen and os.path.isdir(memory) and any(f.endswith(".md") for f in os.listdir(memory)):
         raise SystemExit("memory folder %r already holds agents; a new run needs an empty one (or --start to carry on)" % memory)
     if notebook:
         carry = False                          # the notebook is the only private memory carried between turns
@@ -94,6 +100,8 @@ def play(liberal: str, fascist: str, games: int, players: int, seed: int, out: s
                 break
             game_seed = seed * 100003 + i
             swap = tosses[i] if sides == "coin" else (tosses[0] ^ (i % 2 == 1)) if sides == "alternate" else False
+            if swap_games is not None:
+                swap = i in swap_games
             lib, fas = (fascist, liberal) if swap else (liberal, fascist)
             roles = E.Game(players, seed=game_seed).roles        # the deal the harness will make from this seed
             if seating == "mixed":
@@ -137,7 +145,8 @@ def play(liberal: str, fascist: str, games: int, players: int, seed: int, out: s
                                   for nm in table] if table else None
             record["seating"] = seating
             record["teams"] = {"liberal": lib, "fascist": fas} if seating == "teams" else None
-            record["prompt"] = {"guide": guide, "style": "casual", "memory": bool(memory), "reasoning": think,
+            record["prompt"] = {"guide": guide, "style": "casual", "memory": bool(memory), "frozen": frozen,
+                                "reasoning": think,
                                 "carry_reasoning": carry, "coach": coach, "personas": personas, "interrogate": interrogate,
                                 "notebook": notebook,
                                 "protocol": (4 if notebook else 3) if coach and personas and interrogate
@@ -146,6 +155,7 @@ def play(liberal: str, fascist: str, games: int, players: int, seed: int, out: s
                 record["agents"] = [m.name for m in memories]
                 record["games_before"] = [m.games for m in memories]
                 record["playbooks_before"] = [m.playbook for m in memories]   # what each agent was shown this game
+            if memory and not frozen:
                 record["reflection"] = reflect_on_game(record, seats, memories)
                 record["reflection"]["usage"] = [getattr(s, "after", None) for s in seats]
             llm_seat.set_table(None)
@@ -186,11 +196,17 @@ if __name__ == "__main__":
     ap.add_argument("--notebook", action="store_true",
                     help="protocol v4: every seat rewrites a private notebook with each reply, and that is the only "
                          "private memory carried between turns (no carried reasoning), the same for every provider")
+    ap.add_argument("--swap", default=None,
+                    help="game numbers in which the two models trade sides, e.g. 3,4,5 (overrides --sides). "
+                         "Agents keep their model and memory file on either side.")
+    ap.add_argument("--frozen", action="store_true",
+                    help="exam: agents read their playbooks from --memory, but no retro, no reflection, nothing written")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     recs = play(a.liberal, a.fascist, a.games, a.players, a.seed, a.out, a.guide, a.effort, a.max_dollars,
                 seating=a.seating, start=a.start, sides=a.sides, memory=a.memory, think=not a.no_reasoning,
-                carry=not a.no_carry, coach=not a.no_coach, personas=a.personas, interrogate=a.interrogate, notebook=a.notebook)
+                carry=not a.no_carry, coach=not a.no_coach, personas=a.personas, interrogate=a.interrogate, notebook=a.notebook,
+                swap_games=None if a.swap is None else {int(x) for x in a.swap.split(",") if x.strip()}, frozen=a.frozen)
     for spec, b in _made.items():
         print("%s tokens: %s; refusals: %d; cost: $%.3f" % (spec, b.tokens, b.refusals, b.cost()))
     print()

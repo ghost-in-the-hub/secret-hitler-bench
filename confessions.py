@@ -5,6 +5,7 @@ Liberal and two Fascists. A "burial" is discarding that Liberal, which forces a 
 What they said afterwards is sorted by keyword (why_admit.label), so treat small differences as
 noise. "Blamed the Chancellor" means they claimed to have discarded a Fascist and passed a Liberal.
 Burials on the game's last policy have no statement and are counted apart.
+Games in which a refused call left a random move or a silent turn are left out.
 
     python confessions.py            # table by setup
     python confessions.py --list     # every burial with the statement
@@ -34,9 +35,18 @@ SETUPS = [
     ("exp8-pilot-luna", "Luna, shared notebook setup"),
     ("exp8-pilot-terra", "Terra, shared notebook setup"),
     ("exp8-pilot-sonnet", "Sonnet 5.5, shared notebook setup"),
+    ("exp9-", "Luna Fascists vs Opus Liberals, shared notebook setup + reflection"),
 ]
-SKIP = ("bots", "qwen", "replay", "superseded", "why_admit", "exp7-haiku-2", "exp8-pilot-haiku")
+SKIP = ("bots", "qwen", "replay", "superseded", "why_admit")
 KINDS = ["admits", "claims three Fascists", "other false hand", "says nothing clear", "game ended"]
+
+
+def had_refusal(g):
+    """True when a refused call changed the game: it left a random move or a silent turn, which the
+    other players then treat as evidence. A refusal whose retry went through does not count."""
+    if not any(a["type"] == "failure" and a.get("kind") == "refusal" for a in g["audit"]):
+        return False
+    return g.get("fallbacks", 0) > 0 or any(e["type"] == "statement" and not e["text"].strip() for e in g["feed"])
 
 def setup_of(run):
     for i, (pre, name) in enumerate(SETUPS):
@@ -51,6 +61,7 @@ def burials():
         seen.add(run)
         for line in open(path):
             g = json.loads(line); roles, feed = g["roles"], g["feed"]
+            if had_refusal(g): continue
             for k, e in enumerate(feed):
                 if e["type"] != "president_draw": continue
                 p = e["to"][0]; cards = e.get("cards") or e.get("draw")

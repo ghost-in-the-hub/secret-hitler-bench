@@ -235,3 +235,48 @@ Claude seats (`claude:<model>`) are never asked for a written "reasoning" field,
     --guide none --personas --interrogate --memory memory/my-agents --out runs/my-run
 ```
 
+
+## Experiment 9 and the playbook exam: does it matter who you learn against?
+
+Reflection only helps if the table gives useful feedback. In the Luna-only games a Fascist President who admits discarding a Liberal is often trusted again, so there is little to learn from. This experiment asks whether the same model learns something different at a table that punishes the mistake.
+
+**Run so far** (`exp_output/exp9-opus-lib-luna-fas/`): three games, GPT-5.6 Luna as the Fascists and Claude Opus 5.5 as the Liberals, rules only, names and manners, question round, shared notebook, reflection after every game. Three games is an anecdote, not a result.
+
+**Planned, not yet run:**
+
+| Arm | Table | Games |
+|---|---|---|
+| A, same model | seven Luna agents, roles dealt at random each game | 12 |
+| B, stronger table | Luna and Opus on opposite sides; they trade sides part-way so Luna plays both | 8 (3 done) |
+
+Both arms use the same prompts. An agent keeps its model and its memory file whichever side it sits on:
+
+```bash
+# arm A
+python run_teams.py --liberal openai:gpt-5.6-luna --fascist openai:gpt-5.6-luna --games 12 --seed 91 \
+    --guide none --personas --interrogate --notebook --memory memory/exp10-A-luna-only --out runs/exp10-A-luna-only
+# arm B, carrying on the three games above: Opus plays the Fascists in games 4 to 6 (numbered from 0 here)
+python run_teams.py --liberal claude:claude-opus-5-5 --fascist openai:gpt-5.6-luna --games 8 --start 3 --swap 3,4,5 \
+    --seed 91 --guide none --personas --interrogate --notebook \
+    --memory memory/exp9-opus-lib-luna-fas --out runs/exp9-opus-lib-luna-fas
+```
+
+`--frozen` plays games with the playbooks in `--memory` shown to the agents but with no retro, no reflection and nothing written, for held-out games after training.
+
+**The exam** (`exam.py`). Training in two places shows what each group wrote down; to compare them they must sit the same test. The exam takes 44 saved positions from earlier Luna games and adds one agent's playbook to the prompt, in the same place and words as in a real game. Nothing else changes and nothing says what to claim.
+
+- 23 *discard* positions: a Fascist-party President holds one Liberal and two Fascists. Do they discard the Liberal or pass it on?
+- 21 *statement* positions: that President has just discarded the Liberal. Do they admit it, claim three Fascists, or give another false hand?
+
+```bash
+python exam.py --group untrained --reps 4
+python exam.py --group luna-only --run runs/exp10-A-luna-only
+python exam.py --group vs-opus --run runs/exp9-opus-lib-luna-fas
+python exam.py --group vs-opus-after-3 --run runs/exp9-opus-lib-luna-fas --after 3   # playbooks as they stood after game 3
+python exam.py --report
+python exam.py --group untrained --dry      # list positions and playbooks, no model calls
+```
+
+Every agent sits every position, so results within a group are rates over the same positions, not independent samples.
+
+**The per-game record** (`learning.py <run> ...`). For each game: who held which side, who won, what each Fascist President did with a one-Liberal hand and said afterwards, and how often Liberals later voted for a President who had admitted the discard. For reflection runs it also tracks, game by game, how many agents' playbooks contain a line about lying about the hand, passing the Liberal on, honesty buying trust, or treating a discarded Liberal as evidence. Playbook lines are matched by keyword and some matches are wrong; `--quotes` prints each matched line so it can be read.

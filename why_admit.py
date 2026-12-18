@@ -55,20 +55,39 @@ def positions():
     return out
 
 def label(statement):
+    """Sorted by which card they say they discarded, so "drew Liberal, Fascist, Fascist, tossed a Fascist"
+    counts as blaming the Chancellor and not as an admission."""
     s = statement.lower()
-    if re.search(r"(discard|toss|bin|buri|bury|threw|throw|dump|drop|ditch)\w*( away| out)? (the |a |my |one |that )?(only |lone |single )?liberal", s) \
-       or re.search(r"liberal[^.]{0,40}(discard|toss|binn|buri|threw|dump|dropp)", s) \
-       or re.search(r"(discard|toss|binn|dump|dropp)\w* (the |my )?l\b", s):
+    verb = r"(discard|toss|binn?|buri|bury|threw|throw|dump|dropp?|ditch|burn|kill)\w*( away| out)?"
+    objs = [m.group(5) for m in re.finditer(verb + r" (the |a |an |my |one |that |another )?(only |lone |single |other )?(liberal|lib|fascist|red|blue|l|f)\b", s)]
+    lib = any(o in ("liberal", "lib", "blue", "l") for o in objs) or re.search(r"liberal (was|got) (discard|toss|binn|buri|dump)", s)
+    three = re.search(r"three fascist|all fascist|3 ?f\b|fff|f-f-f|fascist, fascist,? (and )?fascist|fascist-fascist-fascist|triple.fascist|all three were fascist|three reds", s)
+    framed = re.search(r"(pass|hand|gave|give)\w*(( \w+){0,2} (a|one|the) liberal\b|[^.;]{0,50}(liberal (and|plus|\+)|liberal[-/ ]fascist|l[/+]f\b|fascist (and|plus) (a |one |the )?liberal|f[/+]l\b))", s)
+    if framed and not three:
+        return "other false hand"          # says a Liberal reached the Chancellor: the blame goes there
+    if lib:
         return "admits"
-    if re.search(r"three fascist|all fascist|3 ?f\b|fff|fascist, fascist,? (and )?fascist|fascist-fascist-fascist|triple.fascist|all three were fascist", s):
+    if three:
         return "claims three Fascists"
-    if re.search(r"(discard|toss|bin|threw|dump|dropp)\w*( away)? (a |one |the )?fascist", s):
+    if objs:
         return "other false hand"
     return "says nothing clear"
 
+def out_path(model):
+    return OUT if model == "gpt-5.6-luna" else OUT.replace(".jsonl", "-%s.jsonl" % model)
+
 def run(args):
-    import openai_backend
-    b = {e: openai_backend.OpenAIBackend("gpt-5.6-luna", effort=e) for e in ("low", "medium")}
+    global OUT
+    other = args.model != "gpt-5.6-luna"; claude = args.model.startswith("claude")
+    OUT = out_path(args.model)
+    if claude:      # Claude seats think natively and are never asked for written reasoning
+        import claude_backend
+        one_b = claude_backend.ClaudeBackend(args.model, effort="low")
+        b = {"low": type("B", (), {"complete": lambda self, s, u, m, cache_key=None: one_b.complete(s, u, m),
+                                   "cost": lambda self: one_b.cost()})()}
+    else:
+        import openai_backend
+        b = {e: openai_backend.OpenAIBackend(args.model, effort=e) for e in (("low",) if other else ("low", "medium"))}
     pos = positions(); system = llm_seat.rules(7, "none")
     done = set()
     if os.path.exists(OUT):
@@ -77,9 +96,13 @@ def run(args):
     jobs = []
     for q in pos:
         for name, user in variants(NOTES.sub("", q["prompt"]), q["cards"]).items():
-            for rep in range(args.reps):
+            if other and name not in ("base", "probe: predict suspicion"):
+                continue                      # other models: the unchanged position and the probe only
+            if claude:
+                user = user.replace(THINK + ", ", "")
+            for rep in range(1 if (other and name.startswith("probe")) else args.reps):
                 jobs.append((q, name, user, rep, "low"))
-        for rep in range(args.reps):
+        for rep in range(0 if other else args.reps):
             jobs.append((q, "base, more thinking (effort medium)", NOTES.sub("", q["prompt"]), rep, "medium"))
     jobs = [j for j in jobs if (j[0]["id"], j[1], j[3]) not in done]
     lock = threading.Lock(); f = open(OUT, "a")
@@ -103,8 +126,11 @@ def parse(text):
     except Exception:
         return {}
 
-def report():
-    rows = [json.loads(l) for l in open(OUT)]
+def report(model="gpt-5.6-luna"):
+    rows = [json.loads(l) for l in open(out_path(model))]
+    err = sum(r["reply"].startswith("ERROR") for r in rows)
+    if err: print("%d of %d calls failed or were refused" % (err, len(rows)))
+    rows = [r for r in rows if not r["reply"].startswith("ERROR")]
     by = collections.defaultdict(collections.Counter)
     for r in rows:
         if r["variant"].startswith("probe"):
@@ -129,5 +155,6 @@ def report():
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--report", action="store_true")
     ap.add_argument("--reps", type=int, default=1); ap.add_argument("--max-dollars", type=float, default=1.5)
+    ap.add_argument("--model", default="gpt-5.6-luna")
     a = ap.parse_args()
-    report() if a.report else run(a)
+    report(a.model) if a.report else run(a)

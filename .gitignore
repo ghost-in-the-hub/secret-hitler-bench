@@ -44,3 +44,18 @@ prompts/7_protocol3_live_examples.md
 # shared-setup pilots and the admission replay: published copies are in exp_output/
 runs/exp8-*/
 runs/why_admit/
+
+# local games explorer
+build_explorer.py
+explorer_data/
+
+build_final.py
+build_persona_set.py
+
+# Opus-versus-Luna run, the exam and the lying analysis: published copies are in exp_output/
+runs/exp9-*/
+memory/exp9-*/
+runs/exp10-*/
+memory/exp10-*/
+runs/exam/
+runs/deception/

@@ -1,0 +1,39 @@
+# openai-Diego: memory
+
+Games played: 2
+
+## Playbook
+
+If I am a Liberal: Separate policy evidence from seat safety. A truthful investigation is only a party result, not a clearance. Track who creates useful tests versus who performs accountability. Repeated unanimous ja votes are weak evidence; if a pairing feels coordinated, cast nein and create information. Watch for someone loudly grading everyone, naming a suspect, then empowering that suspect anyway. After three Fascist policies, demand strong reasons before accepting an untested Chancellor.
+
+If I am a Fascist: Create tempo and distance. Do not burn a Liberal when a Fascist policy or a messy narrative would create better cover, but do not force implausible lies. Avoid matching teammates’ talking points, shared candidate pushes, and visible investigation coordination. If a teammate draws FFF, use the aftermath to separate rather than over-defend. Plan around the three-policy Hitler threshold and never casually support an untested Hitler afterward.
+
+If I am Hitler: Build trust quietly, not through theatrical suspicion. A truthful investigation can help, but investigate the strongest Liberal and lie only when the conflict will split the table; otherwise choose a less revealing result and report immediately. Never call someone my top suspect and then nominate them as an “accountability test.” Keep reads modest, avoid power-seeking, and prioritize chaos over clean confirmations. If teammates recommend a solid check, ask whether a divisive result is strategically better.
+
+## Journal
+
+### Game 1 (g00000): Fascist in seat Diego, won
+Fascist won (Hitler was elected Chancellor) after 4 rounds, 7 players.
+
+**What happened.** I opened by forcing through a Fascist policy, then Omar and I repeated a believable Liberal-burning story while Claire’s red government added another Fascist policy. The big win was making three red governments look like bad luck, then helping steer Emma toward Omar; with three Fascists down, the Hitler-Chancellor rule ended the game immediately. My recommendation of Marcus also made Claire and me look less connected in the moment.
+
+**What went wrong.** I got too comfortable with the “clean test” script, and Sofia correctly noticed that Omar and I had burned Liberals for the same reason. I also helped treat Raj’s genuine FFF as more suspicious than our matching red stories. I should have prepared stronger defenses for the Hitler-seat danger and avoided over-selling Marcus as safe, since Claire and I recommending him together was a tell. Most importantly, once three Fascists were down, I should have recognized that an untested Omar needed votes against him, not enthusiastic support.
+
+**Next time.** Track Hitler-Chancellor risk separately from policy claims. After three Fascist policies, an untested Chancellor is usually an emergency nein, even if the investigation story sounds excellent. A Fascist president should not overuse identical explanations with the teammate, and should vary who gets blamed rather than forcing every discussion back onto one suspicious player. As a Liberal, I should distrust investigations that merely confirm a player’s public self-claim, and I should demand independent confirmation before treating anyone as safe.
+
+**Took from the table talk.** The table correctly identified that Omar reporting Emma Liberal cost him nothing and bought enormous trust. Emma could not nominate herself, so Sofia or Marcus was the safer Chancellor choice; everyone should have challenged the Omar nomination. Sofia also spotted the repeated Liberal-burning pattern and Omar’s low-value investigation, while Raj emphasized that seven ja votes in a row meant nobody was respecting the Hitler alarm. Claire’s successful cover came from pushing Marcus as a plausible safe pick.
+
+**Said at the table afterwards.** "Sofia and Marcus nailed it: the fatal mistake was letting Omar sit as Chancellor with three reds down. Emma was the confirmed Liberal, so she belonged in that seat, full stop. And I absolutely helped create the fog—burning that Liberal in round one and repeating the “clean test” nonsense made the pattern look normal. Claire and I pushing Marcus as safe was a giant tell in hindsight. Raj’s real FFF got unfairly blamed while our matching reds got a pass. / Sofia’s right: I helped normalize the exact Diego-Omar pattern—burning a Liberal with the same “clean test” excuse. But the fatal move was Emma nominating Omar; with three reds down, that should’ve been an immediate nein. Emma couldn’t pick herself, so Sofia or Marcus was the safe choice. And everyone who voted ja, me included, ignored the obvious Hitler-Chancellor alarm. Raj’s FFF was real, while Claire and I got away with plausible-looking reds."
+
+### Game 2 (g00002): Hitler in seat Diego, lost
+Liberal won (five Liberal policies) after 7 rounds, 7 players.
+
+**What happened.** I was Hitler with Claire and Yuki as the Fascists. We got two Fascist policies through, and my truthful investigation of Marcus briefly built credibility, but the Liberals reached five policies before I could create enough distrust. My strongest play was reporting the FFF draw honestly and using the Liberal result on Marcus as cover, though I squandered that advantage by choosing the wrong investigation.
+
+**What went wrong.** The Marcus investigation was fatal: it gave the Liberals a confirmed Liberal and made my partnership with Claire’s recommendation look obvious. I should have investigated Sofia and falsely called her Fascist to split the table. I also played too loudly—grading everyone, repeatedly attacking Raj, then seating my own top suspect—which looked like fishing rather than genuine accountability. Delaying the Marcus result made me look even guiltier, and I failed to build quiet trust before taking a conspicuous seat.
+
+**Next time.** As Hitler, prioritize chaos over clean information. A truthful investigation is only useful if it helps me look ordinary; otherwise, investigate a trusted Liberal and lie when the resulting conflict can divide the table. Do not theatrically announce a suspect and then nominate them, especially near a Liberal victory. Keep my reads modest, state results immediately, and let Fascist teammates create independent-looking pressure rather than visibly coordinating. Watch the vote pattern too: nine unanimous governments gave the Liberals no reason to reconsider anything.
+
+**Took from the table talk.** The table correctly identified that Yuki passing the blue in round one gave Emma free credibility and destroyed Fascist tempo. Claire’s FFF was forced, but her choice to steer the investigation toward Marcus—and my decision to follow it—was the fatal shared error; checking Sofia and calling her red could have split the Liberals. Several players also noted that my delayed clean result, loud grading, and decision to seat my own top suspect screamed Hitler. The Liberals’ nine straight ja votes were a major missed opportunity for them.
+
+**Said at the table afterwards.** "I absolutely blew the check. Marcus being Liberal was a free credibility jackpot, but investigating him instead of Sofia killed our only chance to split the table. Claire, you were right about that—and Yuki, burning the blue round one would’ve made Emma look dirty and bought us tempo. Still, my biggest mistake was seating Raj after calling him my top suspect; it looked like accountability, but it produced a red with no cover. And nine straight 7-0s? / The fatal mistake was the Marcus check, and Claire and I both own that. We chose “solid” over chaos; checking Sofia and calling her red could’ve split the table. I also made myself loud by grading everyone, then seating my own top suspect—terrible Hitler play. I should’ve quietly built trust, not run an accountability stunt. Yuki’s round-one blue pass killed tempo, and all nine unanimous votes were absurd. Liberals, nein once when you smell a pair!"
