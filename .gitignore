@@ -59,3 +59,10 @@ runs/exp10-*/
 memory/exp10-*/
 runs/exam/
 runs/deception/
+
+# V2 casebook pages and their builder: local only
+build_v2.py
+writeups/
+writeups.py
+build_persona_report.py
+!persona_report.html
